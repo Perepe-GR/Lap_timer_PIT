@@ -1,4 +1,4 @@
-# PROJECT_MAP.md — LapTimer v2.6.1
+# PROJECT_MAP.md — LapTimer v2.7.0
 
 ## Architecture Overview
 The project follows a modular, single-responsibility architecture across clean subpackages:

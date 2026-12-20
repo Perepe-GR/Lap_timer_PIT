@@ -10,16 +10,16 @@ val versionPropertiesFile = file("version.properties")
 val versionProps = Properties()
 
 var major = 2
-var minor = 6
+var minor = 7
 var buildNum = 0
-var vCode = 170
+var vCode = 200
 
 if (versionPropertiesFile.exists()) {
     versionPropertiesFile.inputStream().use { versionProps.load(it) }
     major = versionProps.getProperty("VERSION_MAJOR", "2").toInt()
-    minor = versionProps.getProperty("VERSION_MINOR", "6").toInt()
+    minor = versionProps.getProperty("VERSION_MINOR", "7").toInt()
     buildNum = versionProps.getProperty("VERSION_BUILD", "0").toInt()
-    vCode = versionProps.getProperty("VERSION_CODE", "70").toInt()
+    vCode = versionProps.getProperty("VERSION_CODE", "200").toInt()
 } else {
     versionProps.setProperty("VERSION_MAJOR", major.toString())
     versionProps.setProperty("VERSION_MINOR", minor.toString())

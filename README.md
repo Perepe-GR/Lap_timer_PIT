@@ -1,4 +1,4 @@
-# Lap Timer · Version 2.6.1
+# Lap Timer · Version 2.7.0
 
 High-precision lap timing, telemetry, and endurance racing management system for circuit motorsport. Integrates native 25Hz direct USB u-blox GNSS hardware, an Android application (Kotlin), a Firebase Realtime Database backend with offline persistence, a real-time responsive Pit Wall Web Dashboard (`index.html`) for the Crew Chief, and a seamless GitHub APK Auto-Update system.
 
@@ -10,7 +10,7 @@ LapTimer is engineered as a hybrid distributed racing ecosystem composed of sync
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                   LapTimer Ecosystem v2.6.1                 │
+│                   LapTimer Ecosystem v2.7.0                 │
 └─────────────────────────────────────────────────────────────┘
                                │
        ┌───────────────────────┼───────────────────────┐
@@ -121,11 +121,11 @@ The Crew Chief dashboard provides comprehensive pit-lane oversight and real-time
 
 ---
 
-## 5. Technical Specifications (v2.6.1)
+## 5. Technical Specifications (v2.7.0)
 
 | Specification | Value |
 |---|---|
-| **App Version** | `v2.6.1` (`versionName = "2.6.1"`, `versionCode = 171`) |
+| **App Version** | `v2.7.0` (`versionName = "2.7.0"`, `versionCode = 200`) |
 | **Android Target** | compileSdk 34, minSdk 24, targetSdk 34 |
 | **JDK & Language** | Java 17, Kotlin 1.9.0 |
 | **GPS Telemetry Rate** | 25 Hz (native u-blox USB OTG) / 10 Hz fallback / Internal GPS |

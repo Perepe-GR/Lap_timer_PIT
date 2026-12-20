@@ -2,12 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
-## [2.6.1] - 2026-11-10
+## [2.7.0] - 2026-11-10
 
 ### Added
 - GitHub APK Auto-Update System (`GitHubUpdater.kt` & `GitHubUpdaterTest.kt`):
   - Automatic background check for new releases on GitHub (`/releases/latest`) during app launch in `HomeActivity`.
-  - Semantic version comparison supporting version tags (`v2.6.1` vs `2.6.0`).
+  - Semantic version comparison supporting version tags (`v2.7.0` vs previous versions).
   - Secure APK download with progress bar and background coroutine execution (`Dispatchers.IO`).
   - Native APK installation flow using `FileProvider` and `REQUEST_INSTALL_PACKAGES` permission for GitHub-distributed APK users.
 

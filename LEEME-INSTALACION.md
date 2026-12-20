@@ -1,4 +1,4 @@
-# Guía de Instalación y Configuración - v2.6.1
+# Guía de Instalación y Configuración - v2.7.0
 
 ## Requisitos del Sistema
 - Android 8.0+ (API 26+)
@@ -15,7 +15,7 @@
    - Desplegar el contenido de `pit-panel` en GitHub Pages o hosting estático
    - Configurar la URL de Firebase Realtime Database
 
-## Novedades v2.6.1
+## Novedades v2.7.0
 - **Sistema d'Actualització Automàtica des de GitHub Releases** (`GitHubUpdater.kt`): comprovació en segon pla, descàrrega i instal·lació segura d'APK.
 - **Interfície d'Usuari 100% en Anglès** (English UI)
 - **Autoautorització USB transparent** per a antenes u-blox i lectors sèrie (sense diàlegs permisos pop-up)
