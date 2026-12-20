@@ -1,4 +1,4 @@
-# PROJECT_MAP.md — LapTimer v2.4.0
+# PROJECT_MAP.md — LapTimer v2.6.1
 
 ## Architecture Overview
 The project follows a modular, single-responsibility architecture across clean subpackages:
@@ -97,6 +97,7 @@ The project follows a modular, single-responsibility architecture across clean s
 ### Security & Utilities (`util/`)
 - `ValidationUtils.kt` - Regex validation for team names (`^[a-zA-Z0-9 ]{6,15}$`) and numeric PINs (`^[0-9]{4,6}$`).
 - `SecurityUtils.kt` - Cryptographically secure salt generation (`SecureRandom`) and SHA-256 hash calculation and verification (`pinHash` and `salt`).
+- `GitHubUpdater.kt` - GitHub Releases API background checker, semantic version comparison, APK download, and secure installation via `FileProvider`.
 
 ### Web Pit Wall Dashboard (`pit-panel/`)
 - `index.html` - Tailwind CSS responsive web dashboard connecting to Firebase Realtime Database. Features Crew Chief authentication, `.info/connected` automatic reconnection, real-time driver request approval/rejection (`ACCEPTED`/`REJECTED`), live pit instruction transmission, and synchronized circuit catalog.

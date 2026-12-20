@@ -1,13 +1,13 @@
-# Contrato Técnico: Comunicación App Android ⇄ Panel Pit Web (`CONTRATO-PANEL.md` - V2.4.0)
+# Contrato Técnico: Comunicación App Android ⇄ Panel Pit Web (`CONTRATO-PANEL.md` - V2.6.1)
 
-Este documento define el protocolo entre la app Android `LapTimer` (V2.4.0) y el panel pit web (Pit Wall): rutas de Firebase Realtime Database, estructura de datos JSON, ciclos de vida, sincronización offline, autenticación anónima, validaciones estrictas y roles. El panel debe implementarse estrictamente según este contrato.
+Este documento define el protocolo entre la app Android `LapTimer` (V2.6.1) y el panel pit web (Pit Wall): rutas de Firebase Realtime Database, estructura de datos JSON, ciclos de vida, sincronización offline, autenticación anónima, validaciones estrictas y roles. El panel debe implementarse estrictamente según este contrato.
 
 ---
 
 ## 1. Versión
 
-- **Versión de la app:** `"V2.4.0"` (`versionName` en `app/build.gradle.kts`).
-- **Campo de versión:** los payloads `live`, `laps` y `races` incluyen obligatoriamente `"version": "V2.4.0"`.
+- **Versión de la app:** `"V2.6.1"` (`versionName` en `app/build.gradle.kts`).
+- **Campo de versión:** los payloads `live`, `laps` y `races` incluyen obligatoriamente `"version": "V2.6.1"`.
 - **Independencia del panel:** el panel web (`pit-panel/index.html`) opera sobre este contrato de sincronización.
 
 ---

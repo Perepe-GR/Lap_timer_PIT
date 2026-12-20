@@ -1,16 +1,16 @@
-# Lap Timer · Version 2.6.0
+# Lap Timer · Version 2.6.1
 
-High-precision lap timing, telemetry, and endurance racing management system for circuit motorsport. Integrates native 25Hz direct USB u-blox GNSS hardware, an Android application (Kotlin), a Firebase Realtime Database backend with offline persistence, and a real-time responsive Pit Wall Web Dashboard (`index.html`) for the Crew Chief.
+High-precision lap timing, telemetry, and endurance racing management system for circuit motorsport. Integrates native 25Hz direct USB u-blox GNSS hardware, an Android application (Kotlin), a Firebase Realtime Database backend with offline persistence, a real-time responsive Pit Wall Web Dashboard (`index.html`) for the Crew Chief, and a seamless GitHub APK Auto-Update system.
 
 ---
 
 ## 1. General Architecture & Ecosystem
 
-LapTimer is engineered as a hybrid distributed racing ecosystem composed of three synchronized layers:
+LapTimer is engineered as a hybrid distributed racing ecosystem composed of synchronized layers:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                   LapTimer Ecosystem v2.6.0                 │
+│                   LapTimer Ecosystem v2.6.1                 │
 └─────────────────────────────────────────────────────────────┘
                                │
        ┌───────────────────────┼───────────────────────┐
@@ -121,16 +121,17 @@ The Crew Chief dashboard provides comprehensive pit-lane oversight and real-time
 
 ---
 
-## 5. Technical Specifications (v2.6.0)
+## 5. Technical Specifications (v2.6.1)
 
 | Specification | Value |
 |---|---|
-| **App Version** | `v2.6.0` (`versionName = "2.6.0"`, `versionCode = 170`) |
+| **App Version** | `v2.6.1` (`versionName = "2.6.1"`, `versionCode = 171`) |
 | **Android Target** | compileSdk 34, minSdk 24, targetSdk 34 |
 | **JDK & Language** | Java 17, Kotlin 1.9.0 |
 | **GPS Telemetry Rate** | 25 Hz (native u-blox USB OTG) / 10 Hz fallback / Internal GPS |
 | **Supported GNSS Chips** | u-blox NEO-M8N, NEO-M9N, ZED-F9P (VID `5446`, FTDI, CP210x, CH340) |
 | **Backend Database** | Firebase Realtime Database (BOM 33.1.0) |
+| **Auto-Update** | GitHub Releases API background checker (`GitHubUpdater.kt`, `FileProvider`) |
 | **Web Stack** | HTML5, Tailwind CSS, Firebase JS SDK 9.22.0 |
 | **Offline Engine** | Disk Persistence (`setPersistenceEnabled`), WorkManager Queue |
 | **Security Standard** | SHA-256 with 16-byte random salt, strict regex validation |
