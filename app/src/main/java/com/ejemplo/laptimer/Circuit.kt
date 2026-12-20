@@ -30,10 +30,15 @@ data class Circuit(
     val sectors: List<GatePoint>,
     val pitIn: GatePoint? = null,
     val pitOut: GatePoint? = null,
-    val paddock: List<LatLon> = emptyList()
+    val paddock: List<LatLon> = emptyList(),
+    val centerline: List<LatLon> = emptyList(),
+    val centerlineAuto: Boolean = false
 ) {
     /** True if paddock area is defined (minimum 3 vertices). */
     val hasPaddock: Boolean get() = paddock.size >= 3
+
+    /** True if track centerline is defined (minimum 3 points). */
+    val hasCenterline: Boolean get() = centerline.size >= 3
 
     /** Returns true if (lat, lon) is inside paddock polygon. */
     fun inPaddock(lat: Double, lon: Double): Boolean {
@@ -83,6 +88,12 @@ data class Circuit(
             for (v in paddock) pa.put(JSONArray().put(v.lat).put(v.lon))
             o.put("paddock", pa)
         }
+        if (hasCenterline) {
+            val ca = JSONArray()
+            for (v in centerline) ca.put(JSONArray().put(v.lat).put(v.lon))
+            o.put("centerline", ca)
+            if (centerlineAuto) o.put("centerlineAuto", true)
+        }
         return o.toString(2)
     }
 
@@ -124,7 +135,18 @@ data class Circuit(
                     pad.add(LatLon(v.getDouble(0), v.getDouble(1)))
                 }
             }
-            return Circuit(o.getString("nombre"), pointFromJson(o.getJSONObject("meta")), list, pin, pout, pad)
+            val cl = ArrayList<LatLon>()
+            val ca = o.optJSONArray("centerline")
+            if (ca != null) {
+                for (i in 0 until ca.length()) {
+                    val v = ca.getJSONArray(i)
+                    cl.add(LatLon(v.getDouble(0), v.getDouble(1)))
+                }
+            }
+            return Circuit(
+                o.getString("nombre"), pointFromJson(o.getJSONObject("meta")),
+                list, pin, pout, pad, cl, o.optBoolean("centerlineAuto", false)
+            )
         }
     }
 }

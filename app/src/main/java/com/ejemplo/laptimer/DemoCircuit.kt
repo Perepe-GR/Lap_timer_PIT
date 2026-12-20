@@ -36,6 +36,7 @@ object DemoCircuit {
 
             var finishGate: GatePoint? = null
             val sectorGates = ArrayList<GatePoint>()
+            val trackLatLons = ArrayList<LatLon>()
             var pitInGate: GatePoint? = null
             var pitOutGate: GatePoint? = null
 
@@ -53,6 +54,7 @@ object DemoCircuit {
                     val coords = geom.getJSONArray("coordinates")
                     trackCoords.clear()
                     trackDists.clear()
+                    trackLatLons.clear()
                     var cumDist = 0.0
                     for (j in 0 until coords.length()) {
                         val pt = coords.getJSONArray(j)
@@ -66,6 +68,7 @@ object DemoCircuit {
                         val x = frame.x(lon)
                         val y = frame.y(lat)
                         trackCoords.add(Pair(x, y))
+                        trackLatLons.add(LatLon(lat, lon))
                         if (j > 0) {
                             val prev = trackCoords[j - 1]
                             cumDist += hypot(x - prev.first, y - prev.second)
@@ -119,7 +122,8 @@ object DemoCircuit {
                 finish = finishGate ?: GatePoint(firstLat, firstLon, 0.0, 2.0, 2.0),
                 sectors = sectorGates,
                 pitIn = pitInGate,
-                pitOut = pitOutGate
+                pitOut = pitOutGate,
+                centerline = trackLatLons
             )
             initialized = true
         } catch (e: Exception) {

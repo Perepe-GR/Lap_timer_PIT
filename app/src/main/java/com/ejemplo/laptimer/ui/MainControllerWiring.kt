@@ -17,7 +17,7 @@ fun MainActivity.setupGpsManagers() {
     usbSerialManager = UsbSerialManager(
         this,
         { data -> onNewData(data) },
-        { status -> bindings.txtGps.text = status }
+        { status -> runOnUiThread { bindings.txtGps.text = status } }
     )
     gpsLocationManager = GpsLocationManager(
         this,
@@ -32,10 +32,12 @@ fun MainActivity.setupGpsManagers() {
             val ev = NmeaEvent.Position(loc.latitude, loc.longitude, speedKmh, course, time)
             onPosition(ev, true)
         },
-        { status -> bindings.txtGps.text = status }
+        { status -> runOnUiThread { bindings.txtGps.text = status } },
+        engineThread.looper
     )
     imuSensorManager = ImuSensorManager(this) { imu ->
         lastImuData = imu
+        if (!demoActive) engine?.onImu(imu)
         runOnUiThread { renderImuTelemetry(imu) }
     }
     imuSensorManager.start()

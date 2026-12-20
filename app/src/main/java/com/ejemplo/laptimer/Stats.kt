@@ -21,8 +21,12 @@ class Persisted(val stats: CircuitStats, val ref: List<RefSample>?)
  * vuelta (referencia del delta). Ámbito "" = el coche (todos los pilotos); "p_<piloto>" = un piloto.
  * Si el circuito cambia (firma distinta) los datos se ignoran.
  */
-class StatsStore(context: Context) {
-    private val dir = File(context.filesDir, "stats").apply { mkdirs() }
+class StatsStore internal constructor(private val dir: File) {
+    constructor(context: Context) : this(File(context.filesDir, "stats"))
+
+    init {
+        dir.mkdirs()
+    }
 
     private fun key(name: String) = name.replace(Regex("[^A-Za-z0-9_-]"), "_")
     private fun base(name: String, scope: String) =
@@ -66,7 +70,7 @@ class StatsStore(context: Context) {
             val sec = LongArray(arr.length())
             for (i in 0 until arr.length()) {
                 val v = arr.getLong(i)
-                sec[i] = if (v < 0) Long.MAX_VALUE else v
+                sec[i] = if (v <= 0L) Long.MAX_VALUE else v
             }
             val best: Long? = if (o.has("mejor")) o.getLong("mejor") else null
             val stats = CircuitStats(c.signature(), best, sec)
@@ -93,8 +97,12 @@ class StatsStore(context: Context) {
 
     /** Incorpora una vuelta terminada a las marcas de un ámbito. */
     fun update(c: Circuit, scope: String, r: LapResult) {
-        val old = load(c, scope)
+        if (r.kind != 0 || r.gapFlag == GapFlag.INVALID || r.lapMs < LapEngine.MIN_LAP_MS) return
         val n = c.sectorCount
+        val allSectorsValid = r.splits.size == n && r.splits.all { it > 0L }
+        if (!allSectorsValid && r.gapFlag != GapFlag.NONE) return
+
+        val old = load(c, scope)
         val sectors = LongArray(n) { Long.MAX_VALUE }
         var best: Long? = null
         var ref: List<RefSample>? = null
@@ -103,13 +111,15 @@ class StatsStore(context: Context) {
             best = old.stats.bestLapMs
             ref = old.ref
         }
-        for (i in r.splits.indices) {
-            if (i < n && r.splits[i] < sectors[i]) sectors[i] = r.splits[i]
+        if (allSectorsValid) {
+            for (i in 0 until n) {
+                if (r.splits[i] < sectors[i]) sectors[i] = r.splits[i]
+            }
         }
         val b = best
-        if (b == null || r.lapMs < b) {
+        if (r.gapFlag == GapFlag.NONE && allSectorsValid && (b == null || r.lapMs < b)) {
             best = r.lapMs
-            ref = r.trace
+            if (r.trace.size >= 10) ref = r.trace
         }
         save(c, CircuitStats(c.signature(), best, sectors), ref, scope)
     }

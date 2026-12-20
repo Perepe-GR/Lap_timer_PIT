@@ -12,6 +12,10 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Análisis post-sesión: compara dos vueltas (A y B) con la velocidad por distancia,
@@ -31,15 +35,28 @@ class AnalysisActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val store = SessionStore(this)
         val id = intent.getStringExtra("id")
-        val r = if (id != null) store.get(id) else null
-        val tr = if (id != null) TraceReader.read(store.traceFile(id)) else null
-        if (r == null || tr == null || r.laps.isEmpty()) {
+        if (id == null) {
             finish()
             return
         }
-        rec = r
-        trace = tr
 
+        lifecycleScope.launch(Dispatchers.IO) {
+            val r = store.get(id)
+            val tr = TraceReader.read(store.traceFile(id))
+            withContext(Dispatchers.Main) {
+                if (isFinishing || isDestroyed) return@withContext
+                if (r == null || tr == null || r.laps.isEmpty()) {
+                    finish()
+                    return@withContext
+                }
+                rec = r
+                trace = tr
+                setupViews()
+            }
+        }
+    }
+
+    private fun setupViews() {
         val d = resources.displayMetrics.density
         val pad = (12 * d).toInt()
 
@@ -130,13 +147,14 @@ class AnalysisActivity : AppCompatActivity() {
         }
         traceView.setData(a.x, a.y, a.speed)
 
-        val dmax = minOf(a.dist[a.dist.size - 1], b.dist[b.dist.size - 1])
+        val distBOnA = Analysis.remapDistBOnA(a, b)
+        val dmax = a.dist[a.dist.size - 1]
         val n = (dmax / 2.0).toInt() + 1
         val grid = DoubleArray(n) { it * 2.0 }
         val sa = DoubleArray(n) { Analysis.interp(a.dist, a.speed, grid[it]) }
-        val sb = DoubleArray(n) { Analysis.interp(b.dist, b.speed, grid[it]) }
+        val sb = DoubleArray(n) { Analysis.interp(distBOnA, b.speed, grid[it]) }
         val dl = DoubleArray(n) {
-            Analysis.interp(b.dist, b.time, grid[it]) - Analysis.interp(a.dist, a.time, grid[it])
+            Analysis.interp(distBOnA, b.time, grid[it]) - Analysis.interp(a.dist, a.time, grid[it])
         }
         chartSpeed.setData(grid, listOf(sa, sb), intArrayOf(0xFFC6F432.toInt(), Color.WHITE), false)
         chartDelta.setData(grid, listOf(dl), intArrayOf(0xFFF5A524.toInt()), true)

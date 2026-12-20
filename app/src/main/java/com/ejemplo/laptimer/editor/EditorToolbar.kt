@@ -9,7 +9,12 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.lifecycle.lifecycleScope
+import com.ejemplo.laptimer.engine.OsmCenterlineFetcher
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class EditorToolbar(
     private val activity: MapEditorActivity,
@@ -77,6 +82,37 @@ class EditorToolbar(
         addButton("UNDO") { viewModel.undoPaddock(); activity.redraw(); activity.updateHint() }
         addButton("CLEAR PADDOCK") { viewModel.clearPaddock(); activity.redraw(); activity.updateHint() }
 
+        addButton("OSM TRACK") {
+            val refPoint = viewModel.points.firstOrNull()
+            val lat = refPoint?.lat ?: if (!viewModel.gpsLat.isNaN()) viewModel.gpsLat else Double.NaN
+            val lon = refPoint?.lon ?: if (!viewModel.gpsLon.isNaN()) viewModel.gpsLon else Double.NaN
+            if (lat.isNaN() || lon.isNaN()) {
+                activity.toast("Place FINISH line or wait for GPS first")
+            } else {
+                activity.toast("Fetching track from OpenStreetMap...")
+                activity.lifecycleScope.launch(Dispatchers.IO) {
+                    val cl = OsmCenterlineFetcher.fetch(lat, lon)
+                    withContext(Dispatchers.Main) {
+                        if (cl != null && cl.size >= 3) {
+                            viewModel.centerline.clear()
+                            viewModel.centerline.addAll(cl)
+                            activity.toast("Loaded ${cl.size} centerline points from OSM!")
+                            activity.redraw()
+                        } else {
+                            activity.toast("No raceway found on OSM near location")
+                        }
+                    }
+                }
+            }
+        }
+        addButton("CLEAR TRACK") {
+            if (viewModel.centerline.isEmpty()) activity.toast("No centerline defined")
+            else { viewModel.centerline.clear(); activity.redraw(); activity.toast("Centerline cleared") }
+        }
+
+        addButton("SEARCH") {
+            activity.showSearchDialog()
+        }
         addButton("MY POSITION") {
             if (viewModel.gpsLat.isNaN()) activity.toast("No GPS position available yet")
             else activity.map.controller.animateTo(org.osmdroid.util.GeoPoint(viewModel.gpsLat, viewModel.gpsLon))

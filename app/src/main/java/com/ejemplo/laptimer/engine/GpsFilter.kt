@@ -6,7 +6,6 @@ class GpsFilter {
     private var prevLat: Double? = null
     private var prevLon: Double? = null
     private var prevMs: Long? = null
-    private var maxSessionKmh = 0.0
 
     fun filterTime(rawTimeMs: Long): Long {
         val prevRaw = lastRaw
@@ -18,11 +17,6 @@ class GpsFilter {
     fun isFixPlausible(lat: Double, lon: Double, speedKmh: Double, timeMs: Long): Boolean {
         // Hard ceiling at 330.0 km/h
         if (speedKmh > 330.0) return false
-
-        // Track max session speed dynamically
-        if (speedKmh > maxSessionKmh) {
-            maxSessionKmh = speedKmh
-        }
 
         val lastLat = prevLat
         val lastLon = prevLon
@@ -47,7 +41,6 @@ class GpsFilter {
         prevLat = null
         prevLon = null
         prevMs = null
-        maxSessionKmh = 0.0
     }
 
     private fun distanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

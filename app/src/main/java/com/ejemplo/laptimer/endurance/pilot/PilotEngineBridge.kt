@@ -20,11 +20,17 @@ class PilotEngineBridge(
         val e = LapEngine(circuit)
         e.onLap = { res ->
             lapCount++
+            val isValid = res.kind == 0 &&
+                res.gapFlag != GapFlag.INVALID &&
+                res.lapMs >= LapEngine.MIN_LAP_MS &&
+                res.splits.size == circuit.sectorCount &&
+                res.splits.all { it > 0L }
             val rec = LapRecord(
                 lapNumber = lapCount,
                 timeMs = res.lapMs,
                 sectorsMs = res.splits,
-                valid = !res.isBest || res.lapMs > 10000L,
+                valid = isValid,
+                gapFlag = res.gapFlag != GapFlag.NONE,
                 recordedAt = System.currentTimeMillis()
             )
             onLap(rec)

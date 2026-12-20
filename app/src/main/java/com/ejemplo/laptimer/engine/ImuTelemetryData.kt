@@ -11,5 +11,6 @@ data class ImuTelemetryData(
     val timestampNanos: Long = System.currentTimeMillis() * 1_000_000L,
     val gLongitudinal: Float = 0f,
     val gLateral: Float = 0f,
-    val gVertical: Float = 0f
+    val gVertical: Float = 0f,
+    val yawRateRadSec: Float = 0f
 )

@@ -23,8 +23,10 @@ class TrackMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
         private set
     private var frame: LocalFrame? = null
     private val cur = ArrayList<Pt>()
+    private var baseLine: List<Pt> = emptyList()
     private var outline: List<Pt> = emptyList()
     private var kinds: List<MarkKind?> = emptyList()
+    private var currentMarks: List<SectorMark?> = emptyList()
     private var pos: Pt? = null
     private var lastInvalidate = 0L
 
@@ -40,11 +42,32 @@ class TrackMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
     fun setCircuit(c: Circuit?) {
         circuit = c
         frame = c?.let { LocalFrame(it.finish.lat, it.finish.lon) }
+        baseLine = buildBaseline(c, frame)
         cur.clear()
         outline = emptyList()
         kinds = emptyList()
         pos = null
         invalidate()
+    }
+
+    fun updateCenterline(c: Circuit) {
+        circuit = c
+        baseLine = buildBaseline(c, frame)
+        postInvalidate()
+    }
+
+    fun updateCurrentMarks(marks: List<SectorMark?>) {
+        currentMarks = marks
+        postInvalidate()
+    }
+
+    private fun buildBaseline(c: Circuit?, f: LocalFrame?): List<Pt> {
+        if (c == null || f == null || !c.hasCenterline) return emptyList()
+        val pts = c.centerline.map { Pt(f.x(it.lon).toFloat(), f.y(it.lat).toFloat(), 0) }.toMutableList()
+        if (pts.size >= 3 && hypot(pts.last().x - pts.first().x, pts.last().y - pts.first().y) > 5f) {
+            pts.add(pts.first())
+        }
+        return pts
     }
 
     /** Posición actual; sector es el índice (0..) del sector en curso. Solo se traza si hay una lap en marcha. */
@@ -85,6 +108,7 @@ class TrackMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
         val xs = ArrayList<Float>()
         val ys = ArrayList<Float>()
         fun add(x: Float, y: Float) { xs.add(x); ys.add(y) }
+        for (p in baseLine) add(p.x, p.y)
         for (p in outline) add(p.x, p.y)
         for (p in cur) add(p.x, p.y)
         pos?.let { add(it.x, it.y) }
@@ -145,18 +169,26 @@ class TrackMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 paint.color = kindColor(kinds.getOrNull(b.s), colPurple, colGreen, colYellow, colNeutral)
                 canvas.drawLine(sx(a.x), sy(a.y), sx(b.x), sy(b.y), paint)
             }
+        } else if (baseLine.size >= 2) {
+            paint.color = Color.parseColor("#303844")
+            for (i in 1 until baseLine.size) {
+                canvas.drawLine(sx(baseLine[i - 1].x), sy(baseLine[i - 1].y), sx(baseLine[i].x), sy(baseLine[i].y), paint)
+            }
         }
         if (cur.size >= 2) {
             paint.strokeWidth = (if (outline.size >= 2) 2.5f else 5f) * d
-            paint.color = if (outline.size >= 2) Color.WHITE else Color.parseColor("#C9D1DA")
             for (i in 1 until cur.size) {
-                canvas.drawLine(sx(cur[i - 1].x), sy(cur[i - 1].y), sx(cur[i].x), sy(cur[i].y), paint)
+                val a = cur[i - 1]
+                val b = cur[i]
+                val kind = currentMarks.getOrNull(b.s)?.kind ?: kinds.getOrNull(b.s)
+                paint.color = kindColor(kind, colPurple, colGreen, colYellow, Color.parseColor("#C9D1DA"))
+                canvas.drawLine(sx(a.x), sy(a.y), sx(b.x), sy(b.y), paint)
             }
         }
-        if (outline.size < 2 && cur.size < 2) {
+        if (outline.size < 2 && cur.size < 2 && baseLine.size < 2) {
             text.textSize = 14f * d
             text.color = Color.parseColor("#9AA3AE")
-            canvas.drawText("El trazado aparece al completar una lap", width / 2f, height / 2f, text)
+            canvas.drawText("Track layout appears after completing a lap", width / 2f, height / 2f, text)
         }
 
         for ((name, e) in gates) {

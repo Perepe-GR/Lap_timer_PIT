@@ -10,6 +10,16 @@ fun MainActivity.buildEngine(c: Circuit, withHistory: Boolean): LapEngine {
     val initial = if (withHistory) statsStore.load(c, scopeKey()) else null
     val e = LapEngine(c, initial)
     e.onLap = { r -> handleLap(r) }
+    e.onCenterlineUpdated = { pts ->
+        val current = circuit
+        if (current != null && current.signature() == c.signature()) {
+            val updated = current.copy(centerline = pts, centerlineAuto = true)
+            if (!demoActive) store.saveLocal(updated)
+            runOnUiThread {
+                if (circuit?.signature() == updated.signature()) circuit = updated
+            }
+        }
+    }
     e.onBoundary = { runOnUiThread { onBoundary() } }
     e.onPitIn = { runOnUiThread { enterPit() } }
     e.onPitOut = { runOnUiThread { exitPit() } }
@@ -45,6 +55,16 @@ fun MainActivity.onPosition(ev: NmeaEvent.Position, render: Boolean) {
     )
 
     val sNow = stint
+    if (reconName != null && draftFinish != null && ev.speedKmh > 5.0) {
+        synchronized(draftCenterline) {
+            val last = draftCenterline.lastOrNull()
+            if (draftCenterline.size < 1500 &&
+                (last == null || distanceM(last.lat, last.lon, ev.lat, ev.lon) >= 8.0)
+            ) {
+                draftCenterline.add(LatLon(ev.lat, ev.lon))
+            }
+        }
+    }
     circuit?.let { if (it.hasPaddock && reconName == null) updatePaddock(it.inPaddock(ev.lat, ev.lon)) }
     if (race == null && !raceEnded && ev.speedKmh > 5.0) ensureRace()
     if (sNow.startEpoch == 0L && !inPit && !inPaddock && ev.speedKmh > 5.0) {
@@ -85,9 +105,9 @@ fun MainActivity.onPosition(ev: NmeaEvent.Position, render: Boolean) {
         renderGps()
         if (st != null) renderEngine(st)
         updateLock()
-        if (!demoActive && (!autoLoadDone || circuit == null)) {
-            autoLoad(ev.lat, ev.lon)
-        }
+    }
+    if (!demoActive && (!autoLoadDone || circuit == null)) {
+        autoLoad(ev.lat, ev.lon)
     }
 }
 
@@ -102,10 +122,14 @@ fun MainActivity.autoLoad(lat: Double, lon: Double) {
     if (now - lastAutoLoadCheckMs < 10_000L && circuit != null) return
     lastAutoLoadCheckMs = now
 
-    val near = store.nearest(lat, lon, 5000.0) ?: return
-    if (near.name != circuit?.name) {
-        selectCircuit(near)
-        toast("Auto-loaded circuit: ${near.name}")
-        autoLoadDone = true
+    engineHandler.post {
+        val near = store.nearest(lat, lon, 5000.0) ?: return@post
+        if (near.name != circuit?.name) {
+            runOnUiThread {
+                selectCircuit(near)
+                toast("Auto-loaded circuit: ${near.name}")
+                autoLoadDone = true
+            }
+        }
     }
 }

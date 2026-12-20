@@ -17,6 +17,8 @@ class CircuitStore(private val context: Context) {
         syncCircuitToFirebase(c)
     }
 
+    fun saveLocal(c: Circuit) = saveLocalOnly(c)
+
     private fun saveLocalOnly(c: Circuit) {
         fileFor(c.name).writeText(c.toJson())
     }
@@ -54,7 +56,57 @@ class CircuitStore(private val context: Context) {
         }.start()
     }
 
-    fun syncFromFirebase() {
+    fun startAutoSync(onUpdated: (() -> Unit)? = null) {
+        syncFromFirebase(onUpdated)
+        try {
+            val settings = NetSettings(context)
+            val dbUrl = settings.dbUrl.ifBlank { "https://laptimer-pit-default-rtdb.europe-west1.firebasedatabase.app" }
+            val database = com.google.firebase.database.FirebaseDatabase.getInstance(dbUrl)
+            val circuitsRef = database.getReference("circuits")
+            circuitsRef.addValueEventListener(object : com.google.firebase.database.ValueEventListener {
+                override fun onDataChange(snapshot: com.google.firebase.database.DataSnapshot) {
+                    var changed = false
+                    for (child in snapshot.children) {
+                        val geojsonStr = child.child("geojson").value?.toString()
+                        if (!geojsonStr.isNullOrBlank()) {
+                            runCatching {
+                                val c = Circuit.fromJson(geojsonStr)
+                                val f = fileFor(c.name)
+                                val json = c.toJson()
+                                if (!f.exists() || f.readText() != json) {
+                                    saveLocalOnly(c)
+                                    changed = true
+                                }
+                            }
+                        } else if (child.hasChild("finish")) {
+                            runCatching {
+                                val rawMap = child.value
+                                if (rawMap is Map<*, *>) {
+                                    val jsonStr = JSONObject(rawMap).toString()
+                                    val c = Circuit.fromJson(jsonStr)
+                                    val f = fileFor(c.name)
+                                    val json = c.toJson()
+                                    if (!f.exists() || f.readText() != json) {
+                                        saveLocalOnly(c)
+                                        changed = true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (changed) {
+                        onUpdated?.invoke()
+                    }
+                }
+
+                override fun onCancelled(error: com.google.firebase.database.DatabaseError) {}
+            })
+        } catch (_: Exception) {
+            // Fallback to HTTP sync
+        }
+    }
+
+    fun syncFromFirebase(onUpdated: (() -> Unit)? = null) {
         val settings = NetSettings(context)
         val dbUrl = settings.dbUrl.ifBlank { "https://laptimer-pit-default-rtdb.europe-west1.firebasedatabase.app" }
         Thread {
@@ -70,6 +122,7 @@ class CircuitStore(private val context: Context) {
                 conn.connectTimeout = 5000
                 conn.readTimeout = 5000
                 val code = conn.responseCode
+                var changed = false
                 if (code in 200..299) {
                     val text = conn.inputStream.bufferedReader().use { it.readText() }
                     if (text.isNotBlank() && text != "null" && text.trim().startsWith("{")) {
@@ -83,7 +136,22 @@ class CircuitStore(private val context: Context) {
                                 if (geojsonStr.isNotBlank()) {
                                     runCatching {
                                         val c = Circuit.fromJson(geojsonStr)
-                                        saveLocalOnly(c)
+                                        val f = fileFor(c.name)
+                                        val json = c.toJson()
+                                        if (!f.exists() || f.readText() != json) {
+                                            saveLocalOnly(c)
+                                            changed = true
+                                        }
+                                    }
+                                } else if (obj.has("finish")) {
+                                    runCatching {
+                                        val c = Circuit.fromJson(obj.toString())
+                                        val f = fileFor(c.name)
+                                        val json = c.toJson()
+                                        if (!f.exists() || f.readText() != json) {
+                                            saveLocalOnly(c)
+                                            changed = true
+                                        }
                                     }
                                 }
                             }
@@ -91,6 +159,9 @@ class CircuitStore(private val context: Context) {
                     }
                 }
                 conn.disconnect()
+                if (changed) {
+                    onUpdated?.invoke()
+                }
             } catch (_: Exception) {
                 // Ignore offline network failures gracefully
             }

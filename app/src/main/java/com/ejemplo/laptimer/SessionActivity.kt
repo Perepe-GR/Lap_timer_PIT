@@ -13,6 +13,10 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -83,11 +87,15 @@ class SessionActivity : AppCompatActivity() {
             Export.share(this, "sesion-" + rec.id + ".csv", Export.lapsCsv(rec), "text/csv")
         }
         addButton("GPX") {
-            val tr = TraceReader.read(store.traceFile(rec.id))
-            if (tr == null) {
-                toast("Esta sesión no guardó la traza GPS")
-            } else {
-                Export.share(this, "sesion-" + rec.id + ".gpx", Export.gpx(rec, tr), "application/gpx+xml")
+            lifecycleScope.launch(Dispatchers.IO) {
+                val tr = TraceReader.read(store.traceFile(rec.id))
+                withContext(Dispatchers.Main) {
+                    if (tr == null) {
+                        toast("Esta sesión no guardó la traza GPS")
+                    } else {
+                        Export.share(this@SessionActivity, "sesion-" + rec.id + ".gpx", Export.gpx(rec, tr), "application/gpx+xml")
+                    }
+                }
             }
         }
         addButton("BORRAR") {

@@ -22,7 +22,7 @@ class GapHandlerTest {
         val handler = GapHandler()
         handler.adjust(1000L)
         val t2 = handler.adjust(2500L) // 1.5s gap (> 1s, <= 3s)
-        assertEquals(1000L, t2)
+        assertEquals(2500L, t2)
         assertEquals(GapHandler.GapState.FREEZE, handler.state())
     }
 
@@ -31,7 +31,7 @@ class GapHandlerTest {
         val handler = GapHandler()
         handler.adjust(1000L)
         val t2 = handler.adjust(4500L) // 3.5s gap (3s - 5s)
-        assertEquals(1000L, t2)
+        assertEquals(4500L, t2)
         assertEquals(GapHandler.GapState.WARNING, handler.state())
     }
 
@@ -40,7 +40,7 @@ class GapHandlerTest {
         val handler = GapHandler()
         handler.adjust(1000L)
         val t2 = handler.adjust(7000L) // 6s gap (>= 5s)
-        assertEquals(1000L, t2)
+        assertEquals(7000L, t2)
         assertEquals(GapHandler.GapState.INVALID, handler.state())
     }
 

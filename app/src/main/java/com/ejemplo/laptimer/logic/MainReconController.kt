@@ -7,6 +7,7 @@ fun MainActivity.startRecon(name: String) {
     reconName = name
     draftFinish = null
     draftSectors.clear()
+    synchronized(draftCenterline) { draftCenterline.clear() }
     renderBottom()
     refreshTop()
     showTopBar()
@@ -16,6 +17,7 @@ fun MainActivity.exitRecon() {
     reconName = null
     draftFinish = null
     draftSectors.clear()
+    synchronized(draftCenterline) { draftCenterline.clear() }
     renderBottom()
     refreshTop()
 }
@@ -57,7 +59,8 @@ fun MainActivity.saveCircuit() {
         toast("Mark FINISH first")
         return
     }
-    val c = Circuit(name, finish, draftSectors.toList())
+    val cl = synchronized(draftCenterline) { draftCenterline.toList() }
+    val c = Circuit(name, finish, draftSectors.toList(), centerline = cl, centerlineAuto = cl.size >= 3)
     store.save(c)
     exitResonAndSelect(c)
 }

@@ -9,7 +9,12 @@ import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import com.ejemplo.laptimer.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class RecordsTab(
     private val context: Context,
@@ -32,70 +37,73 @@ class RecordsTab(
         root.setBackgroundColor(theme.bg)
         root.setPadding(pad, pad / 2, pad, pad)
 
-        sessions = store.list()
-        circuits = sessions.map { it.circuitName }.distinct().sorted()
+        sessions = emptyList()
+        circuits = emptyList()
 
-        if (circuits.isEmpty()) {
-            val t = TextView(context)
-            t.text = "No saved sessions yet. Records are computed from real session logs."
-            t.setTextColor(theme.muted)
-            t.textSize = 14f
-            t.setPadding(0, pad, 0, 0)
-            root.addView(t)
-            view = root
-            spCircuit = Spinner(context)
-            spScope = Spinner(context)
-            txtInfo = TextView(context)
-            chart = LineChartView(context)
-        } else {
-            spCircuit = Spinner(context)
-            spCircuit.adapter = adapter(circuits)
-            spScope = Spinner(context)
-            val row = LinearLayout(context)
-            row.orientation = LinearLayout.HORIZONTAL
-            row.addView(spCircuit, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(spScope, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            root.addView(row)
+        spCircuit = Spinner(context)
+        spScope = Spinner(context)
+        val row = LinearLayout(context)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.addView(spCircuit, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(spScope, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(row)
 
-            txtInfo = TextView(context)
-            txtInfo.setTextColor(theme.text)
-            txtInfo.textSize = 14f
-            txtInfo.setPadding(0, pad / 2, 0, pad / 2)
-            root.addView(txtInfo)
+        txtInfo = TextView(context)
+        txtInfo.setTextColor(theme.text)
+        txtInfo.textSize = 14f
+        txtInfo.setPadding(0, pad / 2, 0, pad / 2)
+        root.addView(txtInfo)
 
-            val lbl = TextView(context)
-            lbl.text = "BEST LAP PER SESSION (s): green = each session, white = best so far"
-            lbl.textSize = 12f
-            lbl.typeface = Typeface.DEFAULT_BOLD
-            lbl.setTextColor(theme.muted)
-            root.addView(lbl)
+        val lbl = TextView(context)
+        lbl.text = "BEST LAP PER SESSION (s): green = each session, white = best so far"
+        lbl.textSize = 12f
+        lbl.typeface = Typeface.DEFAULT_BOLD
+        lbl.setTextColor(theme.muted)
+        root.addView(lbl)
 
-            chart = LineChartView(context)
-            root.addView(chart, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-            view = root
+        chart = LineChartView(context)
+        root.addView(chart, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        view = root
 
-            spCircuit.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    loadScopes()
-                }
-                override fun onNothingSelected(parent: AdapterView<*>?) {}
+        spCircuit.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                loadScopes()
             }
-            spScope.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    refresh()
-                }
-                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+        spScope.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                refresh()
             }
-            loadScopes()
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
     }
 
     fun reload() {
-        sessions = store.list()
-        circuits = sessions.map { it.circuitName }.distinct().sorted()
-        if (circuits.isNotEmpty()) {
-            spCircuit.adapter = adapter(circuits)
-            loadScopes()
+        val owner = context as? LifecycleOwner
+        if (owner != null) {
+            owner.lifecycleScope.launch(Dispatchers.IO) {
+                val loaded = store.list()
+                val loadedCircuits = loaded.map { it.circuitName }.distinct().sorted()
+                withContext(Dispatchers.Main) {
+                    sessions = loaded
+                    circuits = loadedCircuits
+                    if (circuits.isNotEmpty()) {
+                        spCircuit.adapter = adapter(circuits)
+                        loadScopes()
+                    } else {
+                        txtInfo.text = "No saved sessions yet. Records are computed from real session logs."
+                        chart.clear()
+                    }
+                }
+            }
+        } else {
+            sessions = store.list()
+            circuits = sessions.map { it.circuitName }.distinct().sorted()
+            if (circuits.isNotEmpty()) {
+                spCircuit.adapter = adapter(circuits)
+                loadScopes()
+            }
         }
     }
 

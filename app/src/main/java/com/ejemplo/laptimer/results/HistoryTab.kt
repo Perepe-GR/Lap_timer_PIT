@@ -9,7 +9,12 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import com.ejemplo.laptimer.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -54,14 +59,31 @@ class HistoryTab(
     }
 
     fun reload() {
-        sessions = store.list()
-        val fmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
-        val lines = sessions.map { s ->
-            fmt.format(Date(s.startEpochMs)) + " · " + s.circuitName + driverTag(s) + "\n" +
-                s.laps.size + " laps · BEST " + fmtMs(s.bestLap()?.lapMs)
+        val owner = context as? LifecycleOwner
+        if (owner != null) {
+            owner.lifecycleScope.launch(Dispatchers.IO) {
+                val listData = store.list()
+                val fmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+                val lines = listData.map { s ->
+                    fmt.format(Date(s.startEpochMs)) + " · " + s.circuitName + driverTag(s) + "\n" +
+                        s.laps.size + " laps · BEST " + fmtMs(s.bestLap()?.lapMs)
+                }
+                withContext(Dispatchers.Main) {
+                    sessions = listData
+                    list.adapter = ArrayAdapter(context, android.R.layout.simple_list_item_1, lines)
+                    empty.visibility = if (sessions.isEmpty()) View.VISIBLE else View.GONE
+                }
+            }
+        } else {
+            sessions = store.list()
+            val fmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+            val lines = sessions.map { s ->
+                fmt.format(Date(s.startEpochMs)) + " · " + s.circuitName + driverTag(s) + "\n" +
+                    s.laps.size + " laps · BEST " + fmtMs(s.bestLap()?.lapMs)
+            }
+            list.adapter = ArrayAdapter(context, android.R.layout.simple_list_item_1, lines)
+            empty.visibility = if (sessions.isEmpty()) View.VISIBLE else View.GONE
         }
-        list.adapter = ArrayAdapter(context, android.R.layout.simple_list_item_1, lines)
-        empty.visibility = if (sessions.isEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun confirmDelete(s: SessionRecord) {

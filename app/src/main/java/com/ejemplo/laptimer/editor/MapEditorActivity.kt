@@ -55,6 +55,7 @@ class MapEditorActivity : AppCompatActivity() {
             store.list().firstOrNull { it.name == viewModel.name }?.let { c ->
                 viewModel.points.add(c.finish); viewModel.points.addAll(c.sectors)
                 viewModel.pitIn = c.pitIn; viewModel.pitOut = c.pitOut; viewModel.paddock.addAll(c.paddock)
+                viewModel.centerline.addAll(c.centerline)
             }
         }
 
@@ -112,6 +113,53 @@ class MapEditorActivity : AppCompatActivity() {
     override fun onPause() { map.onPause(); super.onPause() }
 
     internal fun toast(msg: String) { /* disabled per UI contract */ }
+
+    fun showSearchDialog() {
+        val input = android.widget.EditText(this).apply {
+            hint = "Search circuit or city (e.g. Montmelo, Jerez, Spa)"
+            setSingleLine()
+            val pad = (16 * density).toInt()
+            setPadding(pad, pad, pad, pad)
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Search Location on Map")
+            .setView(input)
+            .setPositiveButton("Search") { _, _ ->
+                val query = input.text.toString().trim()
+                if (query.isNotBlank()) performSearch(query)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun performSearch(query: String) {
+        toast("Searching '$query'...")
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val results = NominatimSearchHelper.search(query)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                if (results.isEmpty()) {
+                    toast("No locations found for '$query'")
+                } else if (results.size == 1) {
+                    val res = results.first()
+                    map.controller.setZoom(17.5)
+                    map.controller.animateTo(GeoPoint(res.lat, res.lon))
+                    toast("Centered on ${res.name.take(40)}")
+                } else {
+                    val names = results.map { it.name }.toTypedArray()
+                    androidx.appcompat.app.AlertDialog.Builder(this@MapEditorActivity)
+                        .setTitle("Select Location")
+                        .setItems(names) { _, which ->
+                            val selected = results[which]
+                            map.controller.setZoom(17.5)
+                            map.controller.animateTo(GeoPoint(selected.lat, selected.lon))
+                            toast("Centered on ${selected.name.take(40)}")
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                }
+            }
+        }
+    }
 
     private fun initMapPosition() {
         val targetZoom = 18.0
@@ -196,6 +244,16 @@ class MapEditorActivity : AppCompatActivity() {
             })
             dynamic.add(m); map.overlays.add(m)
         }
+
+        if (viewModel.centerline.size >= 2) {
+            val pl = org.osmdroid.views.overlay.Polyline(map).apply {
+                setPoints(viewModel.centerline.map { GeoPoint(it.lat, it.lon) })
+                outlinePaint.color = MapEditorViewModel.COL_CENTERLINE
+                outlinePaint.strokeWidth = 3f * density
+            }
+            dynamic.add(pl); map.overlays.add(pl)
+        }
+
         map.invalidate()
     }
 
@@ -203,7 +261,7 @@ class MapEditorActivity : AppCompatActivity() {
         if (viewModel.points.isEmpty()) { toast("Place at least the FINISH line"); return }
         if ((viewModel.pitIn == null) != (viewModel.pitOut == null)) { toast("PIT lane requires both PIT IN and PIT OUT lines"); return }
         if (viewModel.paddock.size in 1..2) { toast("PADDOCK area requires at least 3 points"); return }
-        val success = TrackSaver.saveCircuit(this, store, viewModel.name, viewModel.points, viewModel.pitIn, viewModel.pitOut, viewModel.paddock)
+        val success = TrackSaver.saveCircuit(this, store, viewModel.name, viewModel.points, viewModel.pitIn, viewModel.pitOut, viewModel.paddock, viewModel.centerline)
         if (success) { toast("Circuit saved successfully"); finish() } else { toast("Error saving circuit") }
     }
 }

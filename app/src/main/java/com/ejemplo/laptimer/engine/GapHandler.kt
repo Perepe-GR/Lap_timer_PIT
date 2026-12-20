@@ -18,21 +18,18 @@ class GapHandler {
         val gap = rawT - lastT
         when {
             gap >= GAP_INVALIDATE_MS -> {
-                totalOffsetMs += gap
                 currentGapState = GapState.INVALID
             }
             gap >= GAP_FREEZE_MS -> {
-                totalOffsetMs += gap
                 currentGapState = GapState.WARNING
             }
             gap > 1000L -> {
-                totalOffsetMs += gap
                 currentGapState = GapState.FREEZE
             }
             else -> currentGapState = GapState.NONE
         }
         lastT = rawT
-        return rawT - totalOffsetMs
+        return rawT
     }
 
     fun state(): GapState = currentGapState

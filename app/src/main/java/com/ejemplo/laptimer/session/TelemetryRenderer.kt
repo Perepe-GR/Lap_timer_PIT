@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.widget.TextViewCompat
 import com.ejemplo.laptimer.*
+import com.ejemplo.laptimer.engine.DeltaCalculator
 import com.ejemplo.laptimer.logic.*
 import java.util.Locale
 
@@ -22,8 +23,14 @@ fun MainActivity.renderEngine(st: EngineState) {
         bindings.txtLap.text = fmtMs(st.currentLapMs); bindings.txtLap3.text = fmtMs(st.currentLapMs)
     }
     circuit?.let {
-        if (bindings.trackMap.circuit !== it) bindings.trackMap.setCircuit(it)
+        val currentMap = bindings.trackMap.circuit
+        if (currentMap == null || currentMap.name != it.name || currentMap.signature() != it.signature()) {
+            bindings.trackMap.setCircuit(it)
+        } else if (currentMap !== it && currentMap.centerline != it.centerline) {
+            bindings.trackMap.updateCenterline(it)
+        }
         bindings.trackMap.onPosition(lastLat, lastLon, (st.sector - 1).coerceAtLeast(0), st.running)
+        bindings.trackMap.updateCurrentMarks(st.marks)
     }
     bindings.txtLast.text = fmtMs(st.lastLapMs); bindings.txtBest.text = fmtMs(st.bestLapMs); bindings.txtOpt.text = fmtMs(st.optimalMs)
     renderChips(bindings.chipsRow, st.marks, st.sectorCount, 12f)
@@ -41,16 +48,22 @@ fun MainActivity.renderEngine(st: EngineState) {
         bindings.txtRangePos.text = String.format(Locale.US, "+%.1f %%", settings.rangePct)
     }
 
-    if (!st.isInvalid) {
-        st.deltaSec?.let { deltaSum += it; deltaCount++ }
-        val now = SystemClock.elapsedRealtime()
-        if (now - deltaShownAt >= 200L) {
-            deltaShownAt = now
-            val avg = if (deltaCount > 0) deltaSum / deltaCount else null
-            deltaSum = 0.0; deltaCount = 0
-            renderDelta(avg, range)
+    if (!st.isInvalid && st.running && st.deltaSec != null && best != null && !inPit && !inPaddock) {
+        deltaBaseSec = st.deltaSec
+        deltaRatePerSec = st.deltaRate
+        deltaBaseAtMs = SystemClock.elapsedRealtime()
+        deltaBestMs = best
+        deltaRunning = true
+        if (smoothedDeltaSec == null) smoothedDeltaSec = st.deltaSec
+        renderDelta(st.deltaSec, range)
+        if (!deltaTickScheduled) {
+            deltaTickScheduled = true
+            tickHandler.postDelayed(deltaTick, 60L)
         }
     } else {
+        deltaBaseSec = null
+        smoothedDeltaSec = null
+        deltaRunning = false
         renderDelta(null, null)
     }
 
@@ -59,6 +72,28 @@ fun MainActivity.renderEngine(st: EngineState) {
         val prefix = if (demoActive) "DEMO ×$demoFactor · " else ""
         bindings.txtTop.text = if (st.running) "${prefix}LAP ${st.lapNumber} · S${st.sector}/${st.sectorCount} · $name" else "${prefix}$name · Cross FINISH to start"
     }
+}
+
+internal fun MainActivity.onDeltaTick() {
+    if (!deltaRunning || inPit || inPaddock) {
+        deltaTickScheduled = false
+        return
+    }
+    renderPredictedDelta()
+    tickHandler.postDelayed(deltaTick, 60L)
+}
+
+fun MainActivity.renderPredictedDelta() {
+    val base = deltaBaseSec ?: return
+    val best = deltaBestMs ?: return
+    val range = best * settings.rangePct / 100.0 / 1000.0
+    val scale = if (demoActive) demoFactor.toDouble() else 1.0
+    val dtSec = ((SystemClock.elapsedRealtime() - deltaBaseAtMs) / 1000.0) * scale
+    val rawPredicted = DeltaCalculator.predict(base, deltaRatePerSec, dtSec)
+    val curSmooth = smoothedDeltaSec ?: rawPredicted
+    val smoothed = curSmooth * 0.75 + rawPredicted * 0.25
+    smoothedDeltaSec = smoothed
+    renderDelta(smoothed, range)
 }
 
 fun MainActivity.renderDelta(d: Double?, range: Double?) {
@@ -114,7 +149,8 @@ fun MainActivity.renderChips(row: LinearLayout, marks: List<SectorMark?>, count:
 fun MainActivity.resetDisplay() {
     bindings.txtLap.text = "--:--.---"; bindings.txtLast.text = "--:--.---"
     bindings.txtBest.text = "--:--.---"; bindings.txtOpt.text = "--:--.---"
-    deltaSum = 0.0; deltaCount = 0; renderDelta(null, null)
+    deltaBaseSec = null; deltaRatePerSec = 0.0; deltaBestMs = null; deltaRunning = false
+    renderDelta(null, null)
     bindings.txtRangeLabel.text = String.format(Locale.US, "±%.1f %% BEST LAP", settings.rangePct)
     bindings.txtRangeNeg.text = String.format(Locale.US, "-%.1f %%", settings.rangePct)
     bindings.txtRangePos.text = String.format(Locale.US, "+%.1f %%", settings.rangePct)

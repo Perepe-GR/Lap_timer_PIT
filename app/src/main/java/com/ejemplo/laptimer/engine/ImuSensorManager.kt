@@ -26,6 +26,7 @@ class ImuSensorManager(
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val accelSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val rotVectorSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+    private val gyroSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
 
     private var sensorThread: HandlerThread? = null
     private var sensorHandler: Handler? = null
@@ -39,6 +40,9 @@ class ImuSensorManager(
     private var hasRotationMatrix = false
 
     private var lastTimestampNanos: Long = 0L
+
+    @Volatile
+    private var latestYawRateRadSec = 0f
 
     @Volatile
     var tareLongitudinalG = 0f
@@ -62,6 +66,9 @@ class ImuSensorManager(
         val accelRegistered = sensorManager.registerListener(this, accelSensor, SensorManager.SENSOR_DELAY_GAME, handler)
         if (rotVectorSensor != null) {
             sensorManager.registerListener(this, rotVectorSensor, SensorManager.SENSOR_DELAY_GAME, handler)
+        }
+        if (gyroSensor != null) {
+            sensorManager.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_GAME, handler)
         }
         return accelRegistered
     }
@@ -105,6 +112,16 @@ class ImuSensorManager(
             Sensor.TYPE_ROTATION_VECTOR -> {
                 SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                 hasRotationMatrix = true
+            }
+            Sensor.TYPE_GYROSCOPE -> {
+                val wx = event.values[0]
+                val wy = event.values[1]
+                val wz = event.values[2]
+                latestYawRateRadSec = if (hasRotationMatrix) {
+                    -(rotationMatrix[6] * wx + rotationMatrix[7] * wy + rotationMatrix[8] * wz)
+                } else {
+                    -wz
+                }
             }
             Sensor.TYPE_ACCELEROMETER -> {
                 processAccelerometer(event.values, timestamp)
@@ -154,7 +171,8 @@ class ImuSensorManager(
             timestampNanos = timestampNanos,
             gLongitudinal = fLong,
             gLateral = fLat,
-            gVertical = fVert
+            gVertical = fVert,
+            yawRateRadSec = latestYawRateRadSec
         )
 
         latestTelemetry.set(data)

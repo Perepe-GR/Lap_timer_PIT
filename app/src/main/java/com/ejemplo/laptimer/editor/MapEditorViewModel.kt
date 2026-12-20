@@ -22,6 +22,7 @@ class MapEditorViewModel {
         val COL_SECTOR = 0xFFF5A524.toInt()
         val COL_PIT = 0xFF38BDF8.toInt()
         val COL_PADDOCK = 0xFFE879F9.toInt()
+        val COL_CENTERLINE = 0xFF06B6D4.toInt()
     }
 
     var name = ""
@@ -29,6 +30,7 @@ class MapEditorViewModel {
     var pitIn: GatePoint? = null
     var pitOut: GatePoint? = null
     val paddock = ArrayList<LatLon>()
+    val centerline = ArrayList<LatLon>()
     var selected = SEL_NONE
     var mode = EditorMode.IDLE
     var gpsLat = Double.NaN

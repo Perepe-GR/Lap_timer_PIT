@@ -22,10 +22,14 @@ class CircuitsActivity : PageActivity() {
             if (uri != null) importCircuit(uri)
         }
 
-    override fun build() {
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
         store = CircuitStore(this)
         statsStore = StatsStore(this)
-        store.syncFromFirebase()
+        store.startAutoSync { runOnUiThread { rebuild() } }
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun build() {
         val active = store.loadActive()
 
         val c0 = card("Active Circuit")

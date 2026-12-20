@@ -4,10 +4,15 @@ import android.content.Context
 import android.hardware.usb.UsbManager
 import android.os.Bundle
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import com.ejemplo.laptimer.BuildConfig
+import com.ejemplo.laptimer.util.GitHubUpdater
 import com.hoho.android.usbserial.driver.UsbSerialProber
+import kotlinx.coroutines.launch
 
 /** Menú de inicio: se abre antes de las pantallas de vueltas. */
 class HomeActivity : AppCompatActivity() {
@@ -36,6 +41,7 @@ class HomeActivity : AppCompatActivity() {
         statsStore = StatsStore(this)
         settings = NetSettings(this)
         setContentView(buildUi())
+        checkForUpdates()
     }
 
     override fun onResume() {
@@ -63,5 +69,53 @@ class HomeActivity : AppCompatActivity() {
         }
         txtMode.text = "Modo: " + settings.raceModeLabel()
         txtMode.setTextColor(if (settings.isEndurance()) lime else muted)
+    }
+
+    private fun checkForUpdates() {
+        lifecycleScope.launch {
+            val updater = GitHubUpdater(this@HomeActivity)
+            val update = updater.checkForUpdate(BuildConfig.VERSION_NAME)
+            if (update != null && !isFinishing) {
+                AlertDialog.Builder(this@HomeActivity)
+                    .setTitle("Actualització disponible (${update.versionName})")
+                    .setMessage("Hi ha una nova versió de LapTimer disponible.\n\nVols descarregar-la i instal·lar-la ara?\n\nNotes:\n${update.releaseNotes}")
+                    .setPositiveButton("Actualitzar") { _, _ ->
+                        showDownloadingDialog(updater, update.downloadUrl)
+                    }
+                    .setNegativeButton("Més tard", null)
+                    .show()
+            }
+        }
+    }
+
+    private fun showDownloadingDialog(updater: GitHubUpdater, url: String) {
+        val progressBar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = true
+            setPadding(50, 30, 50, 30)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Actualitzant LapTimer")
+            .setMessage("Descarregant nova versió...")
+            .setView(progressBar)
+            .setCancelable(false)
+            .create()
+        dialog.show()
+
+        lifecycleScope.launch {
+            val success = updater.downloadAndInstall(
+                downloadUrl = url,
+                onProgress = { progress ->
+                    progressBar.isIndeterminate = false
+                    progressBar.progress = progress
+                },
+                onError = { errorMsg ->
+                    dialog.dismiss()
+                    android.widget.Toast.makeText(this@HomeActivity, "Error d'actualització: $errorMsg", android.widget.Toast.LENGTH_LONG).show()
+                }
+            )
+            if (success) {
+                dialog.dismiss()
+            }
+        }
     }
 }

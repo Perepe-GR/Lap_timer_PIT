@@ -51,4 +51,46 @@ object Analysis {
         val d = xs[hi] - xs[lo]
         return if (d < 1e-9) ys[lo] else ys[lo] + (ys[hi] - ys[lo]) * (x - xs[lo]) / d
     }
+
+    /** Remapeja la volta B sobre la distància longitudinal de la volta base A per alinear traçades. */
+    fun remapDistBOnA(baseA: LapTrace, targetB: LapTrace): DoubleArray {
+        val nB = targetB.dist.size
+        val nA = baseA.dist.size
+        val remapped = DoubleArray(nB)
+        var lastA = 0
+
+        for (j in 0 until nB) {
+            val bx = targetB.x[j]
+            val by = targetB.y[j]
+
+            var lo = (lastA - 10).coerceAtLeast(0)
+            var hi = (lastA + 25).coerceAtMost(nA - 2)
+            if (hi <= lo) { lo = 0; hi = (nA - 2).coerceAtLeast(0) }
+
+            var bestDist = Double.MAX_VALUE
+            var bestDistOnA = if (j > 0) remapped[j - 1] else 0.0
+            var bestIdx = lastA
+
+            for (i in lo..hi) {
+                val sx = baseA.x[i + 1] - baseA.x[i]
+                val sy = baseA.y[i + 1] - baseA.y[i]
+                val len2 = sx * sx + sy * sy
+                if (len2 < 1e-9) continue
+
+                val u = (((bx - baseA.x[i]) * sx + (by - baseA.y[i]) * sy) / len2).coerceIn(0.0, 1.0)
+                val px = baseA.x[i] + u * sx
+                val py = baseA.y[i] + u * sy
+                val d = Math.hypot(bx - px, by - py)
+
+                if (d < bestDist) {
+                    bestDist = d
+                    bestDistOnA = baseA.dist[i] + u * (baseA.dist[i + 1] - baseA.dist[i])
+                    bestIdx = i
+                }
+            }
+            lastA = bestIdx
+            remapped[j] = if (j > 0) maxOf(remapped[j - 1], bestDistOnA) else bestDistOnA
+        }
+        return remapped
+    }
 }

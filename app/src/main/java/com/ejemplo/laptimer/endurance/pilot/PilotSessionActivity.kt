@@ -140,6 +140,25 @@ class PilotSessionActivity : AppCompatActivity() {
         }
         rootLayout.addView(btnExitVehicle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(16) })
 
+        // Button for testing session in Demo Mode simulator
+        val btnTestDemo = TextView(this).apply {
+            text = "TEST IN DEMO MODE (SIMULATOR)"
+            gravity = Gravity.CENTER
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#0B0D10"))
+            setBackgroundColor(Color.parseColor("#38BDF8"))
+            setPadding(0, dp(14), 0, dp(14))
+            setOnClickListener {
+                val intent = Intent(this@PilotSessionActivity, MainActivity::class.java).apply {
+                    putExtra("demo", true)
+                    putExtra("pitlaneActive", true)
+                }
+                startActivity(intent)
+            }
+        }
+        rootLayout.addView(btnTestDemo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(16) })
+
         txtGpsStatus = TextView(this).apply {
             textSize = 14f
             gravity = Gravity.CENTER

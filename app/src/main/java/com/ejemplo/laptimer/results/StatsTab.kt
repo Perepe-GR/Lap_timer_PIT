@@ -5,7 +5,12 @@ import android.graphics.Typeface
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import com.ejemplo.laptimer.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class StatsTab(
     private val context: Context,
@@ -33,8 +38,21 @@ class StatsTab(
     }
 
     fun reload() {
+        val owner = context as? LifecycleOwner
+        if (owner != null) {
+            owner.lifecycleScope.launch(Dispatchers.IO) {
+                val list = store.list()
+                withContext(Dispatchers.Main) {
+                    renderStats(list)
+                }
+            }
+        } else {
+            renderStats(store.list())
+        }
+    }
+
+    private fun renderStats(list: List<SessionRecord>) {
         val theme = ThemeManager.getTheme(context)
-        val list = store.list()
         if (list.isEmpty()) {
             txtStats.text = "No overall statistics available yet. Complete sessions to view records and optimal laps."
             txtStats.setTextColor(theme.muted)

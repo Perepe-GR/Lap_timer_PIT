@@ -44,7 +44,7 @@ fun MainActivity.onNewData(data: ByteArray) {
 
 fun MainActivity.handleSentence(line: String) {
     when (val ev = parser.parse(line)) {
-        is NmeaEvent.Position -> if (!demoActive) onPosition(ev, true)
+        is NmeaEvent.Position -> if (!demoActive) engineHandler.post { onPosition(ev, true) }
         is NmeaEvent.Fix -> runOnUiThread {
             sats = ev.sats
             hdop = ev.hdop

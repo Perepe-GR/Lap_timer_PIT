@@ -3,6 +3,7 @@ package com.ejemplo.laptimer
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
@@ -17,12 +18,15 @@ import com.ejemplo.laptimer.ui.*
 /** Pantalla de sesión: Coordinador de ciclo de vida que gestiona USB, GPS, Bindings y lógica de sesión. */
 class MainActivity : AppCompatActivity() {
 
+    internal val engineThread = HandlerThread("EngineThread").apply { start() }
+    internal val engineHandler by lazy { Handler(engineThread.looper) }
+
     internal lateinit var bindings: MainActivityBindings
     internal lateinit var usbSerialManager: UsbSerialManager
     internal lateinit var gpsLocationManager: GpsLocationManager
     internal lateinit var imuSensorManager: ImuSensorManager
-    @Volatile internal var lastImuData = com.ejemplo.laptimer.engine.ImuTelemetryData()
-    internal val phase1Engine = com.ejemplo.laptimer.engine.Phase1PerformanceEngine()
+    @Volatile internal var lastImuData = ImuTelemetryData()
+    internal val phase1Engine = Phase1PerformanceEngine()
     internal val debugLogger = com.ejemplo.laptimer.util.DebugTelemetryLogger(this)
 
     internal lateinit var raceStore: RaceStore
@@ -70,12 +74,18 @@ class MainActivity : AppCompatActivity() {
     internal var reconName: String? = null
     internal var draftFinish: GatePoint? = null
     internal val draftSectors = mutableListOf<GatePoint>()
+    internal val draftCenterline = mutableListOf<LatLon>()
 
     internal var netStatus = NetStatus.OFF
 
-    internal var deltaSum = 0.0
-    internal var deltaCount = 0
-    internal var deltaShownAt = 0L
+    internal var deltaBaseSec: Double? = null
+    internal var deltaRatePerSec = 0.0
+    internal var deltaBaseAtMs = 0L
+    internal var deltaBestMs: Long? = null
+    internal var smoothedDeltaSec: Double? = null
+    internal var deltaRunning = false
+    internal var deltaTickScheduled = false
+    internal val deltaTick = Runnable { onDeltaTick() }
 
     internal var viewIndex = 0
     internal var downX = 0f
@@ -84,7 +94,6 @@ class MainActivity : AppCompatActivity() {
     internal val hideTop = Runnable { bindings.topBar.visibility = View.GONE }
 
     internal val activeMsgs = ArrayList<ActiveMsg>()
-    internal val prune = Runnable { pruneMsgs() }
     @Volatile internal var pendingSwap: SwapRequest? = null
 
     @Volatile internal var simNowMs = 0L
@@ -116,22 +125,7 @@ class MainActivity : AppCompatActivity() {
     internal val COL_RED get() = ThemeManager.getTheme(this).alert
 
     internal val tickHandler = Handler(Looper.getMainLooper())
-    internal val tick = object : Runnable {
-        override fun run() {
-            updateStintStrip(); updateAlerts(); pruneMsgs()
-            if (inPit && clockNow() - pitStartAt > 900_000L) exitPit()
-            if (inPaddock && lastKmh > 8.0) {
-                paddockDismissed = true
-                inPaddock = false
-                bindings.pitOverlay.removeCallbacks(pitBlink)
-                bindings.pitOverlay.visibility = View.GONE
-            }
-            ensureProgrammedSwap(); maybeRequestDemoPit(); checkRaceTime(); updateLapHeader()
-            val fin = (isFinalLap() || isRaceFinalLap()) && !inPit
-            if (fin != lastFinalShown) { lastFinalShown = fin; renderBottom() }
-            tickHandler.postDelayed(this, 1000L)
-        }
-    }
+    internal val tick = Runnable { onSessionTick() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -183,6 +177,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         tickHandler.removeCallbacks(tick)
+        tickHandler.removeCallbacks(deltaTick)
+        deltaTickScheduled = false
         link?.stop()
         if (demoActive) stopDemo()
         if (hasFix && !demoActive) store.saveLastPosition(lastLat, lastLon)
@@ -196,6 +192,7 @@ class MainActivity : AppCompatActivity() {
         debugLogger.stopSession()
         unregisterReceiver(usbSerialManager.permissionReceiver)
         usbSerialManager.shutdown()
+        engineThread.quitSafely()
         super.onDestroy()
     }
 

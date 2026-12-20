@@ -149,7 +149,7 @@ fun MainActivity.startDemo() {
     hz = 0.0
     lastRawMs = null
     resetDisplay()
-    val d = DemoSource(android.os.Handler(android.os.Looper.getMainLooper())) { ev, render -> onPosition(ev, render) }
+    val d = DemoSource(engineHandler) { ev, render -> onPosition(ev, render) }
     d.factor = demoFactor
     demo = d
     refreshTop()

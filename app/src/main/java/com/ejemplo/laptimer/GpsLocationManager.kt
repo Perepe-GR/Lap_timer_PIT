@@ -14,7 +14,8 @@ import androidx.core.content.ContextCompat
 class GpsLocationManager(
     private val context: Context,
     private val locationCallback: (Location) -> Unit,
-    private val onStatus: (String) -> Unit
+    private val onStatus: (String) -> Unit,
+    private val looper: Looper = Looper.getMainLooper()
 ) {
     private val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private var internalLocationListener: LocationListener? = null
@@ -50,20 +51,20 @@ class GpsLocationManager(
             var connectedAny = false
             if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                 try {
-                    locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, listener, Looper.getMainLooper())
+                    locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, listener, looper)
                     connectedAny = true
                 } catch (_: Exception) {}
             }
             if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                 try {
-                    locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 0L, 0f, listener, Looper.getMainLooper())
+                    locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 0L, 0f, listener, looper)
                     connectedAny = true
                 } catch (_: Exception) {}
             }
             if (!connectedAny) {
                 for (p in locationManager.allProviders) {
                     try {
-                        locationManager.requestLocationUpdates(p, 0L, 0f, listener, Looper.getMainLooper())
+                        locationManager.requestLocationUpdates(p, 0L, 0f, listener, looper)
                         connectedAny = true
                     } catch (_: Exception) {}
                 }

@@ -52,5 +52,6 @@ data class EngineState(
     val gpsTimeMs: Long,
     val marks: List<SectorMark?>,
     val isInvalid: Boolean = false,
-    val gapState: GapHandler.GapState = GapHandler.GapState.NONE
+    val gapState: GapHandler.GapState = GapHandler.GapState.NONE,
+    val deltaRate: Double = 0.0
 )
