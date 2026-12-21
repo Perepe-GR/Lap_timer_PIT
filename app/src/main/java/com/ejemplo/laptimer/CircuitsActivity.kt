@@ -16,6 +16,7 @@ class CircuitsActivity : PageActivity() {
 
     private lateinit var store: CircuitStore
     private lateinit var statsStore: StatsStore
+    private lateinit var cloudSync: CircuitCloudSync
 
     private val importLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -25,8 +26,14 @@ class CircuitsActivity : PageActivity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         store = CircuitStore(this)
         statsStore = StatsStore(this)
+        cloudSync = CircuitCloudSync(this)
         store.startAutoSync { runOnUiThread { rebuild() } }
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        cloudSync.sync { updatedCount -> if (updatedCount > 0) rebuild() }
     }
 
     override fun build() {

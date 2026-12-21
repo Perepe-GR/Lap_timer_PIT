@@ -13,6 +13,7 @@ class CircuitStore(private val context: Context) {
     fun save(c: Circuit) { saveLocalOnly(c); syncCircuitToFirebase(c) }
     fun saveLocal(c: Circuit) = saveLocalOnly(c)
     private fun saveLocalOnly(c: Circuit) { fileFor(c.name).writeText(CircuitSerializer.toJson(c)) }
+    internal fun localLastModified(name: String): Long = fileFor(name).lastModified()
 
     private fun syncCircuitToFirebase(c: Circuit) {
         val settings = NetSettings(context)

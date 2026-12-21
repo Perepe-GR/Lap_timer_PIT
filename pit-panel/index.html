@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LapTimer - Pit Wall Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="config.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
@@ -203,7 +205,10 @@
 
             <!-- Row 3: Synchronized Circuits Repository -->
             <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg">
-                <h3 class="text-base font-bold mb-4 text-sky-400">🗺️ Synchronized Circuits Repository</h3>
+                <div class="flex justify-between items-center mb-4 gap-4">
+                    <h3 class="text-base font-bold text-sky-400">🗺️ Synchronized Circuits Repository</h3>
+                    <button type="button" onclick="CircuitEditor.openNew()" class="bg-sky-600 hover:bg-sky-500 px-4 py-2 rounded-lg text-xs font-bold tracking-wide">+ NEW CIRCUIT</button>
+                </div>
                 <div id="circuits-repository-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <p class="text-slate-500 text-sm italic">Loading circuits from Firebase...</p>
                 </div>
@@ -222,6 +227,7 @@
         });
         const db = firebase.database();
         const auth = firebase.auth();
+        window.pitFirebaseDb = db;
         auth.signInAnonymously().catch(err => {
             console.error("Firebase Anonymous Auth failed:", err);
         });
@@ -1029,10 +1035,24 @@
                             count++;
                             const card = document.createElement('div');
                             card.className = 'bg-slate-900 p-4 rounded-lg border border-slate-700';
-                            card.innerHTML = `
-                                <h4 class="font-bold text-white text-sm mb-1">${circuit.name || circuitId}</h4>
-                                <p class="text-xs text-slate-400">Sectors: ${circuit.sectorCount || 'N/A'}</p>
-                            `;
+                            const title = document.createElement('h4');
+                            title.className = 'font-bold text-white text-sm mb-1';
+                            title.textContent = circuit.name || circuitId;
+                            const sectors = document.createElement('p');
+                            sectors.className = 'text-xs text-slate-400 mb-3';
+                            sectors.textContent = `Sectors: ${circuit.sectorCount || 'N/A'}`;
+                            const actions = document.createElement('div');
+                            actions.className = 'flex gap-2';
+                            const edit = document.createElement('button');
+                            edit.className = 'bg-sky-700 hover:bg-sky-600 px-3 py-1 rounded text-xs font-bold';
+                            edit.textContent = 'EDIT';
+                            edit.onclick = () => window.CircuitEditor.openEdit(circuitId, circuit);
+                            const remove = document.createElement('button');
+                            remove.className = 'bg-red-900/70 hover:bg-red-700 px-3 py-1 rounded text-xs font-bold text-red-200';
+                            remove.textContent = 'DELETE';
+                            remove.onclick = () => window.CircuitEditor.deleteCircuit(circuitId);
+                            actions.append(edit, remove);
+                            card.append(title, sectors, actions);
                             container.appendChild(card);
                         }
                     });
@@ -1050,5 +1070,6 @@
             });
         }
     </script>
+    <script src="circuit-editor.js"></script>
 </body>
 </html>
