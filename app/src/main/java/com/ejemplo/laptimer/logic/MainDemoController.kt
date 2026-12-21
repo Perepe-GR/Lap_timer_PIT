@@ -1,11 +1,9 @@
-package com.ejemplo.laptimer.logic
-
+﻿package com.ejemplo.laptimer.logic
 import com.ejemplo.laptimer.*
 import com.ejemplo.laptimer.firebase.SwapRequest
 import com.ejemplo.laptimer.session.*
 import org.json.JSONArray
 import org.json.JSONObject
-
 fun MainActivity.demoStopMs(): Long {
     val set = settings.demoStopSec
     if (set > 0) return set * 1000L
@@ -15,7 +13,6 @@ fun MainActivity.demoStopMs(): Long {
     val target = if (demoStops % 2 == 1) min * 600L else min * 1400L
     return maxOf(1_000L, target - 19_000L)
 }
-
 fun MainActivity.maybeRequestDemoPit() {
     val d = demo ?: return
     if (!demoActive || d.pitBusy) return
@@ -26,7 +23,6 @@ fun MainActivity.maybeRequestDemoPit() {
     demoPitKey = key
     d.requestPit(demoStopMs())
 }
-
 fun MainActivity.buildTelemetry(): String? {
     if (!hasFix && !demoActive) return null
     val o = JSONObject()
@@ -45,27 +41,19 @@ fun MainActivity.buildTelemetry(): String? {
     })
     o.put("circuito", circuit?.name ?: "")
     o.put("demo", demoActive)
-    o.put("bat", batteryLevel())
-    o.put("v", "V2.1")
-    o.put("stint", s.number)
     o.put("stintLaps", s.lapsDone)
-    o.put("plan", s.plan)
     o.put("stintMs", stintElapsedMs())
     o.put("minMs", s.minMin * 60_000L)
     o.put("maxMs", s.maxMin * 60_000L)
-    o.put("mode", settings.raceMode)
     race?.startEpoch?.let { o.put("raceStart", it) }
     o.put("lastLap", isFinalLap())
     o.put("health", stintHealth().name.lowercase())
-    o.put("minLaps", s.minLaps)
-    o.put("maxLaps", s.maxLaps)
     o.put("planMin", s.planMin)
     o.put("pitMinSec", minPitSec())
     if (inPit) o.put("inPitMs", clockNow() - pitStartAt)
     settings.plannedDriver(s.number + 1)?.let { o.put("next", it) }
     if (pendingSwap?.next?.isBlank() == true) o.put("needDriver", true)
     o.put("pitStops", settings.pitStops)
-    o.put("pitFails", settings.pitFails)
     o.put("pitLastMs", settings.pitLastMs)
     o.put("inPit", inPit)
     pendingSwap?.let {
@@ -92,7 +80,6 @@ fun MainActivity.buildTelemetry(): String? {
     }
     return o.toString()
 }
-
 fun MainActivity.lapJson(r: LapResult): String {
     val o = JSONObject()
     o.put("version", "V2.1")
@@ -119,11 +106,28 @@ fun MainActivity.lapJson(r: LapResult): String {
     o.put("demo", demoActive)
     return o.toString()
 }
-
 fun MainActivity.startDemo() {
     if (reconName != null) exitRecon()
     endRace("closed")
-    raceEnded = false
+    val circuits = store.list()
+    if (circuits.isNotEmpty()) {
+        val names = circuits.map { it.name }.toTypedArray()
+        val selected = circuits.indexOfFirst { it.name == store.activeName }.coerceAtLeast(0)
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Select Demo Circuit")
+            .setSingleChoiceItems(names, selected) { dialog, which ->
+                val chosen = circuits[which]
+                store.activeName = chosen.name
+                dialog.dismiss()
+                startDemoWithCircuit(chosen)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+        return
+    }
+    startDemoWithCircuit(null)
+}
+private fun MainActivity.startDemoWithCircuit(selected: Circuit?) {
     recorder?.end()
     demoActive = true
     resetPitUi()
@@ -142,13 +146,11 @@ fun MainActivity.startDemo() {
     lastFinalShown = false
     simNowMs = 0L
     pendingSwap = null
-    DemoCircuit.init(this)
+    if (selected == null) DemoCircuit.init(this) else DemoCircuit.initWithCircuit(selected)
     circuit = DemoCircuit.circuit
     engine = buildEngine(DemoCircuit.circuit, false)
     lastState = null
-    hz = 0.0
     lastRawMs = null
-    resetDisplay()
     val d = DemoSource(engineHandler) { ev, render -> onPosition(ev, render) }
     d.factor = demoFactor
     demo = d
@@ -156,7 +158,6 @@ fun MainActivity.startDemo() {
     d.start()
     toast("Demo: swipe from top and tap bar to change speed")
 }
-
 fun MainActivity.stopDemo() {
     endRace("closed")
     raceEnded = false
@@ -177,7 +178,6 @@ fun MainActivity.stopDemo() {
     renderGps()
     updateLock()
 }
-
 fun MainActivity.cycleDemoSpeed() {
     demoFactor = when (demoFactor) {
         1 -> 2
@@ -186,5 +186,5 @@ fun MainActivity.cycleDemoSpeed() {
     }
     demo?.factor = demoFactor
     showTopBar()
-    toast("Demo ×$demoFactor")
+    toast("Demo Ã—$demoFactor")
 }

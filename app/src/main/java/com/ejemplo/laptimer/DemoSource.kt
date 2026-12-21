@@ -42,6 +42,7 @@ class DemoSource(
     val inPitLane: Boolean get() = pitPhase == 1 || pitPhase == 2
 
     fun requestPit(stopMs: Long) {
+        if (!DemoCircuit.hasPitLane) return
         stopSimMs = stopMs
         pitReq = true
     }
