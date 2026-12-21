@@ -10,16 +10,16 @@ val versionPropertiesFile = file("version.properties")
 val versionProps = Properties()
 
 var major = 2
-var minor = 7
+var minor = 8
 var buildNum = 0
-var vCode = 200
+var vCode = 300
 
 if (versionPropertiesFile.exists()) {
     versionPropertiesFile.inputStream().use { versionProps.load(it) }
     major = versionProps.getProperty("VERSION_MAJOR", "2").toInt()
-    minor = versionProps.getProperty("VERSION_MINOR", "7").toInt()
+    minor = versionProps.getProperty("VERSION_MINOR", "8").toInt()
     buildNum = versionProps.getProperty("VERSION_BUILD", "0").toInt()
-    vCode = versionProps.getProperty("VERSION_CODE", "200").toInt()
+    vCode = versionProps.getProperty("VERSION_CODE", "300").toInt()
 } else {
     versionProps.setProperty("VERSION_MAJOR", major.toString())
     versionProps.setProperty("VERSION_MINOR", minor.toString())
@@ -63,6 +63,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -80,10 +81,10 @@ android {
     }
 
     applicationVariants.all {
-        if (buildType.name == "debug") {
+        if (buildType.name == "release") {
             outputs.all {
                 val output = this as? com.android.build.gradle.internal.api.BaseVariantOutputImpl
-                output?.outputFileName = "laptimer-${versionName}.apk"
+                output?.outputFileName = "laptimer-release-${versionName}.apk"
             }
         }
     }
