@@ -1,19 +1,12 @@
-package com.ejemplo.laptimer.editor
+﻿package com.ejemplo.laptimer.editor
 
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.view.Gravity
-import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
@@ -22,7 +15,6 @@ import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polygon
 import com.ejemplo.laptimer.CircuitStore
-import java.io.File
 import java.util.Locale
 
 class MapEditorActivity : AppCompatActivity() {
@@ -35,63 +27,24 @@ class MapEditorActivity : AppCompatActivity() {
     internal lateinit var traceRenderer: TraceOverlayRenderer
     private val dynamic = ArrayList<Overlay>()
     private val density get() = resources.displayMetrics.density
+    private lateinit var setup: MapEditorSetup
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val cfg = Configuration.getInstance()
-        cfg.load(applicationContext, getSharedPreferences("osm", MODE_PRIVATE))
-        cfg.userAgentValue = packageName
-        cfg.osmdroidBasePath = File(cacheDir, "osmdroid")
-        cfg.osmdroidTileCache = File(cacheDir, "osmdroid/tiles")
-
         store = CircuitStore(this)
-        viewModel = MapEditorViewModel()
-        viewModel.name = intent.getStringExtra("name") ?: "Circuit"
-        viewModel.gpsLat = intent.getDoubleExtra("lat", Double.NaN)
-        viewModel.gpsLon = intent.getDoubleExtra("lon", Double.NaN)
-
-        if (!intent.getBooleanExtra("new", false)) {
-            store.list().firstOrNull { it.name == viewModel.name }?.let { c ->
-                viewModel.points.add(c.finish); viewModel.points.addAll(c.sectors)
-                viewModel.pitIn = c.pitIn; viewModel.pitOut = c.pitOut; viewModel.paddock.addAll(c.paddock)
-                viewModel.centerline.addAll(c.centerline)
-            }
-        }
+        setup = MapEditorSetup(this)
+        viewModel = setup.configureAndLoad(store)
 
         val root = FrameLayout(this)
-        map = MapView(this).apply {
-            setTileSource(MapboxTileSourceHelper.getSatelliteSource())
-            setMultiTouchControls(true)
-            maxZoomLevel = 22.0
-        }
-        root.addView(map, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        map = setup.createMap(root)
 
         traceRenderer = TraceOverlayRenderer(map)
         lifecycleScope.launch {
             viewModel.referenceTrace.collectLatest { trace -> traceRenderer.renderTrace(trace, lifecycleScope) }
         }
 
-        hint = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            background = GradientDrawable().apply {
-                setColor(0xEE0B0D10.toInt())
-                cornerRadius = 8f * density
-            }
-            val padH = (14 * density).toInt()
-            val padV = (6 * density).toInt()
-            setPadding(padH, padV, padH, padV)
-            gravity = Gravity.CENTER
-        }
-        val hintParams = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        )
-        hintParams.topMargin = (10 * density).toInt()
-        root.addView(hint, hintParams)
+        hint = setup.createHint(root)
 
         gestureHandler = EditorGestureHandler(
             this, map, viewModel, dynamic, density,
@@ -106,7 +59,7 @@ class MapEditorActivity : AppCompatActivity() {
             override fun longPressHelper(p: GeoPoint): Boolean = false
         }))
 
-        initMapPosition(); redraw(); updateHint()
+        setup.initMapPosition(map, viewModel); redraw(); updateHint()
     }
 
     override fun onResume() { super.onResume(); map.onResume() }
@@ -161,30 +114,12 @@ class MapEditorActivity : AppCompatActivity() {
         }
     }
 
-    private fun initMapPosition() {
-        val targetZoom = 18.0
-        when {
-            viewModel.points.isNotEmpty() -> {
-                map.controller.setZoom(targetZoom)
-                map.controller.setCenter(GeoPoint(viewModel.points[0].lat, viewModel.points[0].lon))
-            }
-            !viewModel.gpsLat.isNaN() -> {
-                map.controller.setZoom(targetZoom)
-                map.controller.setCenter(GeoPoint(viewModel.gpsLat, viewModel.gpsLon))
-            }
-            else -> {
-                map.controller.setZoom(6.0)
-                map.controller.setCenter(GeoPoint(40.4, -3.7))
-            }
-        }
-    }
-
     internal fun updateHint() {
         hint.text = when (viewModel.mode) {
             EditorMode.IDLE -> {
                 val g = viewModel.getSel()
-                if (g != null) String.format(Locale.US, "«%s» · %s · left %.0f m · right %.0f m", viewModel.name, viewModel.selName(), g.leftM, g.rightM)
-                else "«${viewModel.name}» · Tap + FINISH, + SECTOR, + PIT IN / PIT OUT, or + PADDOCK."
+                if (g != null) String.format(Locale.US, "Â«%sÂ» Â· %s Â· left %.0f m Â· right %.0f m", viewModel.name, viewModel.selName(), g.leftM, g.rightM)
+                else "Â«${viewModel.name}Â» Â· Tap + FINISH, + SECTOR, + PIT IN / PIT OUT, or + PADDOCK."
             }
             EditorMode.FINISH_POS -> "Tap map to place the FINISH line."
             EditorMode.SECTOR_POS -> "Tap map to place sector line."
