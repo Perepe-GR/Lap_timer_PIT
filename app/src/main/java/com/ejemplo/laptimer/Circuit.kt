@@ -75,26 +75,7 @@ data class Circuit(
     }
 
     fun toJson(): String {
-        val o = JSONObject()
-        o.put("nombre", name)
-        o.put("meta", pointToJson(finish))
-        val arr = JSONArray()
-        for (p in sectors) arr.put(pointToJson(p))
-        o.put("sectores", arr)
-        pitIn?.let { o.put("boxesEntrada", pointToJson(it)) }
-        pitOut?.let { o.put("boxesSalida", pointToJson(it)) }
-        if (hasPaddock) {
-            val pa = JSONArray()
-            for (v in paddock) pa.put(JSONArray().put(v.lat).put(v.lon))
-            o.put("paddock", pa)
-        }
-        if (hasCenterline) {
-            val ca = JSONArray()
-            for (v in centerline) ca.put(JSONArray().put(v.lat).put(v.lon))
-            o.put("centerline", ca)
-            if (centerlineAuto) o.put("centerlineAuto", true)
-        }
-        return o.toString(2)
+        return CircuitSerializer.toJson(this)
     }
 
     companion object {
@@ -106,47 +87,6 @@ data class Circuit(
             return o
         }
 
-        private fun pointToJson(p: GatePoint): JSONObject {
-            val o = legacyPoint(p)
-            o.put("anchoIzq", p.leftM)
-            o.put("anchoDer", p.rightM)
-            return o
-        }
-
-        private fun pointFromJson(o: JSONObject): GatePoint =
-            GatePoint(
-                o.getDouble("lat"), o.getDouble("lon"), o.getDouble("rumbo"),
-                o.optDouble("anchoIzq", DEFAULT_HALF_WIDTH_M),
-                o.optDouble("anchoDer", DEFAULT_HALF_WIDTH_M)
-            )
-
-        fun fromJson(text: String): Circuit {
-            val o = JSONObject(text)
-            val arr = o.optJSONArray("sectores") ?: JSONArray()
-            val list = ArrayList<GatePoint>()
-            for (i in 0 until arr.length()) list.add(pointFromJson(arr.getJSONObject(i)))
-            val pin = o.optJSONObject("boxesEntrada")?.let { pointFromJson(it) }
-            val pout = o.optJSONObject("boxesSalida")?.let { pointFromJson(it) }
-            val pad = ArrayList<LatLon>()
-            val pa = o.optJSONArray("paddock")
-            if (pa != null) {
-                for (i in 0 until pa.length()) {
-                    val v = pa.getJSONArray(i)
-                    pad.add(LatLon(v.getDouble(0), v.getDouble(1)))
-                }
-            }
-            val cl = ArrayList<LatLon>()
-            val ca = o.optJSONArray("centerline")
-            if (ca != null) {
-                for (i in 0 until ca.length()) {
-                    val v = ca.getJSONArray(i)
-                    cl.add(LatLon(v.getDouble(0), v.getDouble(1)))
-                }
-            }
-            return Circuit(
-                o.getString("nombre"), pointFromJson(o.getJSONObject("meta")),
-                list, pin, pout, pad, cl, o.optBoolean("centerlineAuto", false)
-            )
-        }
+        fun fromJson(text: String): Circuit = CircuitSerializer.fromJson(text)
     }
 }
