@@ -18,7 +18,6 @@ import com.ejemplo.laptimer.CircuitStore
 import java.util.Locale
 
 class MapEditorActivity : AppCompatActivity() {
-
     internal lateinit var map: MapView
     internal lateinit var hint: TextView
     internal lateinit var store: CircuitStore
@@ -28,45 +27,33 @@ class MapEditorActivity : AppCompatActivity() {
     private val dynamic = ArrayList<Overlay>()
     private val density get() = resources.displayMetrics.density
     private lateinit var setup: MapEditorSetup
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         store = CircuitStore(this)
         setup = MapEditorSetup(this)
         viewModel = setup.configureAndLoad(store)
-
         val root = FrameLayout(this)
         map = setup.createMap(root)
-
         traceRenderer = TraceOverlayRenderer(map)
         lifecycleScope.launch {
             viewModel.referenceTrace.collectLatest { trace -> traceRenderer.renderTrace(trace, lifecycleScope) }
         }
-
         hint = setup.createHint(root)
-
         gestureHandler = EditorGestureHandler(
             this, map, viewModel, dynamic, density,
             { redraw() }, { updateHint() }, { msg -> toast(msg) }
         )
-
         EditorToolbar(this, root, viewModel, gestureHandler, hint).setupUI()
         setContentView(root)
-
         map.overlays.add(MapEventsOverlay(object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(p: GeoPoint): Boolean { gestureHandler.onTap(p); return true }
             override fun longPressHelper(p: GeoPoint): Boolean = false
         }))
-
         setup.initMapPosition(map, viewModel); redraw(); updateHint()
     }
-
     override fun onResume() { super.onResume(); map.onResume() }
     override fun onPause() { map.onPause(); super.onPause() }
-
     internal fun toast(msg: String) { /* disabled per UI contract */ }
-
     fun showSearchDialog() {
         val input = android.widget.EditText(this).apply {
             hint = "Search circuit or city (e.g. Montmelo, Jerez, Spa)"
@@ -84,7 +71,6 @@ class MapEditorActivity : AppCompatActivity() {
             .setNegativeButton("Cancel", null)
             .show()
     }
-
     private fun performSearch(query: String) {
         toast("Searching '$query'...")
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -113,7 +99,6 @@ class MapEditorActivity : AppCompatActivity() {
             }
         }
     }
-
     internal fun updateHint() {
         hint.text = when (viewModel.mode) {
             EditorMode.IDLE -> {
@@ -129,10 +114,8 @@ class MapEditorActivity : AppCompatActivity() {
             else -> "Now tap a point in driving direction."
         }
     }
-
     internal fun redraw() {
         map.overlays.removeAll(dynamic); dynamic.clear()
-
         for (i in viewModel.points.indices) {
             val idx = i
             gestureHandler.drawGate(
@@ -154,7 +137,6 @@ class MapEditorActivity : AppCompatActivity() {
                 { l, r -> viewModel.pitOut = viewModel.pitOut?.copy(leftM = l, rightM = r) }
             )
         }
-
         if (viewModel.paddock.size >= 2) {
             val poly = Polygon(map).apply {
                 points = viewModel.paddock.map { GeoPoint(it.lat, it.lon) }
@@ -179,7 +161,6 @@ class MapEditorActivity : AppCompatActivity() {
             })
             dynamic.add(m); map.overlays.add(m)
         }
-
         if (viewModel.centerline.size >= 2) {
             val pl = org.osmdroid.views.overlay.Polyline(map).apply {
                 setPoints(viewModel.centerline.map { GeoPoint(it.lat, it.lon) })
@@ -188,10 +169,8 @@ class MapEditorActivity : AppCompatActivity() {
             }
             dynamic.add(pl); map.overlays.add(pl)
         }
-
         map.invalidate()
     }
-
     internal fun save() {
         if (viewModel.points.isEmpty()) { toast("Place at least the FINISH line"); return }
         if ((viewModel.pitIn == null) != (viewModel.pitOut == null)) { toast("PIT lane requires both PIT IN and PIT OUT lines"); return }

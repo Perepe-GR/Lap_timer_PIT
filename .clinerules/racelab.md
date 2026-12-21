@@ -5,3 +5,5 @@
 - GPS 25Hz (`UsbSerialManager.kt`, `engine/`): Never block UI thread. Preserve `DemoCircuit.kt` compatibility.
 
 - Always respond in Catalan or Spanish (kepp code, coments,m and Android UI strings in English).
+
+- NEVER paste code blocks in chat. ALWAYS apply changes directly to disk using write_to_file or replace_in_file in small chunks.
