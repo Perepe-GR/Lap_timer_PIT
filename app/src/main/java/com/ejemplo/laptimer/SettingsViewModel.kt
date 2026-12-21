@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.ejemplo.laptimer.firebase.FirebaseAuthManager
 import com.ejemplo.laptimer.util.PinHashResult
 import com.ejemplo.laptimer.util.SecurityUtils
-import com.ejemplo.laptimer.util.ValidationUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,9 +30,7 @@ data class SettingsUiState(
 )
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
-
     val settings = NetSettings(application)
-
     private val _uiState = MutableStateFlow(
         SettingsUiState(
             teamName = settings.room.ifBlank { settings.ensureRoom() },
@@ -43,7 +40,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         )
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
-
     fun onTeamNameChanged(name: String) {
         _uiState.value = _uiState.value.copy(teamName = name, teamNameError = null, errorMessage = null)
     }
@@ -57,43 +53,24 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun onIntervalChanged(interval: Int) {
-        _uiState.value = _uiState.value.copy(intervalS = interval.coerceAtLeast(1))
+        _uiState.value = _uiState.value.copy(intervalS = SettingsDefaults.normalizeInterval(interval))
     }
-
     fun validateAndSave(
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
         val current = _uiState.value
-        val rawTeamName = current.teamName.trim()
-        val rawPin = current.pin.trim()
-
-        val idResult = ValidationUtils.validateIdentifier(rawTeamName)
-        val pinResult = ValidationUtils.validatePin(rawPin)
-
-        var hasError = false
-        var nameErr: String? = null
-        var pinErr: String? = null
-
-        if (idResult.isFailure) {
-            nameErr = idResult.exceptionOrNull()?.message ?: "Invalid identifier"
-            hasError = true
-        }
-        if (pinResult.isFailure) {
-            pinErr = pinResult.exceptionOrNull()?.message ?: "Invalid PIN"
-            hasError = true
-        }
-
-        if (hasError) {
+        val validation = SettingsDefaults.validate(current.teamName, current.pin)
+        val rawTeamName = validation.normalizedTeamName
+        val rawPin = validation.normalizedPin
+        if (!validation.isValid) {
             _uiState.value = _uiState.value.copy(
-                teamNameError = nameErr,
-                pinError = pinErr
+                teamNameError = validation.teamNameError,
+                pinError = validation.pinError
             )
-            val combinedMsg = listOfNotNull(nameErr, pinErr).joinToString(" | ")
-            onError(combinedMsg)
+            onError(validation.errorMessage)
             return
         }
-
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
             try {
@@ -108,7 +85,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 settings.pinHash = hashResult.pinHash
                 settings.salt = hashResult.salt
                 settings.intervalS = current.intervalS
-
                 // Synchronize to Firebase if telemetry/pitwall integration is enabled,
                 // catching any network or Firebase exceptions so local save is never blocked.
                 var firebaseError: String? = null
@@ -119,7 +95,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                         firebaseError = e.message
                     }
                 }
-
                 _uiState.value = _uiState.value.copy(isLoading = false, saveSuccess = true)
                 if (firebaseError != null) {
                     onError("Settings saved locally. Firebase sync warning: $firebaseError")
@@ -133,19 +108,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             }
         }
     }
-
     private suspend fun syncTeamToFirebase(teamName: String, hashResult: PinHashResult) = withContext(Dispatchers.IO) {
         val uid = runCatching { FirebaseAuthManager.ensureAuthenticated() }.getOrDefault("anon")
         var token = FirebaseAuthManager.getIdToken()
         val dbUrl = settings.dbUrl.trimEnd('/')
-
         val teamPayload = JSONObject().apply {
             put("name", teamName)
             put("pinHash", hashResult.pinHash)
             put("salt", hashResult.salt)
             put("updatedAt", System.currentTimeMillis())
         }.toString()
-
         val metaPayload = JSONObject().apply {
             put("code", teamName)
             put("name", teamName)
@@ -158,7 +130,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             put("mode", "endurance")
             put("updatedAt", System.currentTimeMillis())
         }.toString()
-
         fun putEndpoint(path: String, payload: String): Int {
             val authQuery = if (!token.isNullOrBlank()) "?auth=$token" else ""
             val url = URL("$dbUrl/$path.json$authQuery")
@@ -180,21 +151,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 try { conn.disconnect() } catch (_: Exception) {}
             }
         }
-
         // Write to /rooms/{teamName}/meta with automatic token refresh on 401
         var codeRooms = putEndpoint("rooms/$teamName/meta", metaPayload)
         if (codeRooms == 401) {
             token = FirebaseAuthManager.getIdToken()
             codeRooms = putEndpoint("rooms/$teamName/meta", metaPayload)
         }
-
         // Write to /teams/{teamName} with automatic token refresh on 401
         var codeTeams = putEndpoint("teams/$teamName", teamPayload)
         if (codeTeams == 401) {
             token = FirebaseAuthManager.getIdToken()
             codeTeams = putEndpoint("teams/$teamName", teamPayload)
         }
-
         if (codeRooms !in 200..299 && codeRooms != 401 && codeRooms != 403) {
             throw IOException("HTTP $codeRooms for rooms meta")
         }
