@@ -1,0 +1,21 @@
+﻿# Compilació i memòries cau d'Android / Gradle / Kotlin
+.gradle/
+.idea/
+.kotlin/
+build/
+app/build/
+gradle/wrapper/gradle-wrapper.jar
+
+# Restes d'altres assistents i fitxers empaquetats antics
+.aider.tags.cache.v4/
+.aider.chat.history.md
+.aider.input.history
+.continueignore
+*.zip
+*.apk
+
+# Fitxers locals i credencials sensibles (no enviar a APIs externes)
+local.properties
+app/.env
+app/debug.keystore
+app/google-services.json

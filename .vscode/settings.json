@@ -1,0 +1,21 @@
+﻿{
+  "files.exclude": {
+    "**/.git": true,
+    "**/.gradle": true,
+    "**/.idea": true,
+    "**/.kotlin": true,
+    "**/.aider.tags.cache.v4": true,
+    "**/build": true,
+    "app/build": true
+  },
+  "search.exclude": {
+    "**/.gradle": true,
+    "**/.kotlin": true,
+    "**/.aider*": true,
+    "**/build": true,
+    "app/build": true,
+    "**/*.zip": true,
+    "**/*.apk": true,
+    "**/*.db": true
+  }
+}

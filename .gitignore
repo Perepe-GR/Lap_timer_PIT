@@ -50,3 +50,10 @@ app/google-services.json
 
 # Tooling and history logs
 .aider*
+
+# Fitxers residuals i eines externes
+*.zip
+*.apk
+.aider*
+.continueignore
+.kotlin/
