@@ -20,6 +20,7 @@
     "rooms": {
       "$roomCode": {
         ".read": "auth != null",
+        ".validate": "newData.hasChildren(['meta']) && newData.child('meta').hasChildren(['leaderUid', 'pinHash', 'salt']) && $roomCode.matches(/^[a-zA-Z0-9 ]{6,15}$/)",
         "meta": {
           ".write": "auth != null"
         },

@@ -3,3 +3,5 @@
 - Read only files explicitly mentioned with `@` unless strictly required.
 - Contracts: `ui_contract.md` (Android UI 100% English, monospace telemetry, `ThemeManager` tokens), `CONTRATO-PANEL.md` & `firebase/database.rules.json` (`/rooms/{roomCode}/`, regex `^[a-zA-Z0-9 ]{6,15}$` team, `^[0-9]{4,6}$` PIN SHA-256+salt).
 - GPS 25Hz (`UsbSerialManager.kt`, `engine/`): Never block UI thread. Preserve `DemoCircuit.kt` compatibility.
+
+- Always respond in Catalan or Spanish (kepp code, coments,m and Android UI strings in English).
