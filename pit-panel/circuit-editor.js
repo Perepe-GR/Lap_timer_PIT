@@ -1,7 +1,8 @@
 (function () {
     const defaultWidth = 5;
     let map, layerGroup, dragLayer, circuitKey = null, circuitName = '', stage = 'FINISH', finish = null;
-    let sectors = [], pitIn = null, pitOut = null, paddock = [], pendingFinish = null, pendingCursor = null, selectedGate = null;
+    let sectors = [], pitIn = null, pitOut = null, paddock = [], centerline = [], pendingFinish = null, pendingCursor = null, selectedGate = null;
+    let centerlineDrawing = false, centerlineDragged = false;
     const $ = id => document.getElementById(id);
 
     function ensurePanel() {
@@ -16,7 +17,7 @@
             <div class="grid grid-cols-2 gap-2"><label class="text-xs text-slate-400">Left width (m)<input id="width-left" type="number" min="0.1" step="0.5" value="5" class="mt-1 w-full rounded bg-slate-900 p-2 text-white"></label><label class="text-xs text-slate-400">Right width (m)<input id="width-right" type="number" min="0.1" step="0.5" value="5" class="mt-1 w-full rounded bg-slate-900 p-2 text-white"></label></div>
             <label class="block text-xs text-slate-400">Edit direction of<select id="heading-gate" class="mt-1 w-full rounded bg-slate-900 p-2 text-white"><option value="FINISH">FINISH</option></select></label>
             <div class="grid grid-cols-[1fr_auto_auto] items-end gap-2"><label class="text-xs text-slate-400">Heading (°)<input id="heading-value" type="number" min="0" max="359.9" step="0.1" value="0" class="mt-1 w-full rounded bg-slate-900 p-2 font-mono text-white"></label><button id="heading-apply" class="rounded bg-emerald-700 p-2 text-xs font-bold">SET DIRECTION</button><button id="gate-delete" class="rounded border border-red-800 bg-red-950/70 p-2 text-xs font-bold text-red-300">DELETE SELECTED</button></div>
-            <div class="grid grid-cols-2 gap-2"><button data-stage="FINISH" class="stage-btn rounded bg-sky-700 p-2 text-xs font-bold">FINISH</button><button data-stage="SECTOR" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">ADD SECTOR</button><button data-stage="PIT IN" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">PIT IN</button><button data-stage="PIT OUT" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">PIT OUT</button><button data-stage="PADDOCK" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">PADDOCK</button><button id="paddock-finish" class="rounded bg-slate-700 p-2 text-xs font-bold">FINISH PADDOCK</button><button id="paddock-clear" class="col-span-2 rounded border border-red-900 bg-red-950/50 p-2 text-xs font-bold text-red-300">CLEAR PADDOCK</button></div>
+            <div class="grid grid-cols-2 gap-2"><button data-stage="FINISH" class="stage-btn rounded bg-sky-700 p-2 text-xs font-bold">FINISH</button><button data-stage="SECTOR" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">ADD SECTOR</button><button data-stage="PIT IN" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">PIT IN</button><button data-stage="PIT OUT" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">PIT OUT</button><button data-stage="PADDOCK" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">PADDOCK</button><button id="paddock-finish" class="rounded bg-slate-700 p-2 text-xs font-bold">FINISH PADDOCK</button><button id="paddock-clear" class="col-span-2 rounded border border-red-900 bg-red-950/50 p-2 text-xs font-bold text-red-300">CLEAR PADDOCK</button><button data-stage="CENTERLINE" class="stage-btn rounded bg-cyan-700 p-2 text-xs font-bold">CENTERLINE</button><button id="centerline-finish" class="rounded bg-slate-700 p-2 text-xs font-bold">FINISH LINE</button><button id="centerline-clear" class="col-span-2 rounded border border-red-900 bg-red-950/50 p-2 text-xs font-bold text-red-300">CLEAR CENTERLINE</button></div>
             <div><h3 class="text-xs font-bold uppercase tracking-wide text-slate-400">Created Elements</h3><div id="gate-list" class="mt-1 space-y-1"></div></div>
             <p class="text-xs leading-relaxed text-slate-400">Place FINISH, then click again to set its heading. Add sectors and optional pit gates. For PADDOCK, click polygon corners then finish.</p>
             <div class="grid grid-cols-2 gap-2"><button id="circuit-import" class="rounded bg-slate-700 p-2 text-xs font-bold">IMPORT JSON</button><button id="circuit-export" class="rounded bg-slate-700 p-2 text-xs font-bold">EXPORT JSON</button><button id="circuit-save" class="col-span-2 rounded bg-emerald-700 p-2 text-xs font-bold">SAVE CIRCUIT</button></div>
@@ -31,6 +32,8 @@
         $('circuit-file').onchange = importJson;
         $('paddock-finish').onclick = finishPaddock;
         $('paddock-clear').onclick = () => { paddock = []; draw(); };
+        $('centerline-finish').onclick = finishCenterline;
+        $('centerline-clear').onclick = () => { centerline = []; centerlineDrawing = false; draw(); };
         $('gate-delete').onclick = deleteSelectedGate;
         $('heading-gate').onchange = syncHeading;
         ['width-left', 'width-right'].forEach(id => {
@@ -70,6 +73,10 @@
                 layerGroup = L.layerGroup().addTo(map);
                 dragLayer = L.layerGroup().addTo(map);
                 map.on('click', onMapClick);
+                map.on('mousedown', startCenterlineStroke);
+                map.on('mousemove', extendCenterlineStroke);
+                map.on('mouseup', endCenterlineStroke);
+                document.addEventListener('mouseup', endCenterlineStroke);
                 map.on('mousemove', event => {
                     if (!pendingFinish || map.distance(pendingFinish, event.latlng) <= 1) return;
                     pendingCursor = event.latlng;
@@ -84,9 +91,9 @@
         });
         setStage('FINISH');
     }
-    function reset() { finish = null; sectors = []; pitIn = null; pitOut = null; paddock = []; pendingFinish = null; pendingCursor = null; selectedGate = 'FINISH'; }
+    function reset() { finish = null; sectors = []; pitIn = null; pitOut = null; paddock = []; centerline = []; centerlineDrawing = false; centerlineDragged = false; pendingFinish = null; pendingCursor = null; selectedGate = 'FINISH'; }
     function close() { $('circuit-editor-modal').classList.add('hidden'); }
-    function setStage(next) { stage = next; pendingFinish = null; pendingCursor = null; $('circuit-editor-status').textContent = next === 'PADDOCK' ? 'Click map corners to draw paddock, then finish polygon.' : next === 'FINISH' || next === 'SECTOR' || next === 'PIT IN' || next === 'PIT OUT' ? 'Step 1: Click on track to place line' : `Click on the map to place ${next}.`; draw(); }
+    function setStage(next) { stage = next; centerlineDrawing = false; pendingFinish = null; pendingCursor = null; $('circuit-editor-status').textContent = next === 'PADDOCK' ? 'Click map corners to draw paddock, then finish polygon.' : next === 'CENTERLINE' ? 'Click points or drag along the track center, then finish the line.' : next === 'FINISH' || next === 'SECTOR' || next === 'PIT IN' || next === 'PIT OUT' ? 'Step 1: Click on track to place line' : `Click on the map to place ${next}.`; draw(); }
     function toLatLng(pt) {
         if (!pt) return null;
         const lat = Number(Array.isArray(pt) ? pt[0] : pt.lat);
@@ -120,6 +127,10 @@
         return toLatLng(result) ? result : null;
     }
     function onMapClick(event) {
+        if (stage === 'CENTERLINE') {
+            if (centerlineDragged) { centerlineDragged = false; return; }
+            addCenterlinePoint(event.latlng); return;
+        }
         if (stage === 'PADDOCK') { const coords = toLatLng(event.latlng); if (coords) paddock.push(coords); draw(); return; }
         if (pendingFinish) {
             if (map.distance(pendingFinish, event.latlng) <= 1) return;
@@ -135,6 +146,49 @@
             return;
         }
         if (['FINISH', 'SECTOR', 'PIT IN', 'PIT OUT'].includes(stage)) { const coords = toLatLng(event.latlng); if (!coords) return; pendingFinish = { lat: coords[0], lon: coords[1] }; pendingCursor = null; $('circuit-editor-status').textContent = 'Step 2: Click ahead in driving direction'; draw(); }
+    }
+    function addCenterlinePoint(latlng) {
+        const coords = toLatLng(latlng);
+        if (!coords || (centerline.length && map.distance(centerline[centerline.length - 1], coords) < 0.5)) return;
+        centerline.push(coords); draw();
+    }
+    function startCenterlineStroke(event) {
+        if (stage !== 'CENTERLINE' || event.originalEvent?.button !== 0) return;
+        centerlineDrawing = true;
+        centerlineDragged = false;
+        map.dragging.disable();
+        addCenterlinePoint(event.latlng);
+    }
+    function extendCenterlineStroke(event) {
+        if (!centerlineDrawing || stage !== 'CENTERLINE' || !centerline.length) return;
+        const previous = centerline[centerline.length - 1];
+        const distance = map.distance(previous, event.latlng);
+        if (distance < 4) return;
+        centerlineDragged = true;
+        const steps = Math.floor(distance / 4);
+        for (let i = 1; i <= steps; i++) {
+            const fraction = Math.min(i * 4 / distance, 1);
+            centerline.push([
+                previous[0] + (event.latlng.lat - previous[0]) * fraction,
+                previous[1] + (event.latlng.lng - previous[1]) * fraction
+            ]);
+        }
+        draw();
+    }
+    function endCenterlineStroke() {
+        if (!centerlineDrawing) return;
+        centerlineDrawing = false;
+        if (map?.dragging && !map.dragging.enabled()) map.dragging.enable();
+        draw();
+    }
+    function finishCenterline() {
+        centerlineDrawing = false;
+        if (centerline.length < 2) { alert('Add at least two centerline points.'); return; }
+        const first = centerline[0], last = centerline[centerline.length - 1];
+        if (map.distance(first, last) > 0.5) centerline.push(first.slice());
+        stage = 'IDLE';
+        $('circuit-editor-status').textContent = 'Centerline finished. Choose another tool or save the circuit.';
+        draw();
     }
     function gateId(p) { return p === finish ? 'FINISH' : p === pitIn ? 'PIT IN' : p === pitOut ? 'PIT OUT' : `S${sectors.indexOf(p) + 1}`; }
     function gateEntries() { return [['FINISH', finish], ...sectors.map((p, i) => [`S${i + 1}`, p]), ['PIT IN', pitIn], ['PIT OUT', pitOut]].filter(entry => entry[1]); }
@@ -253,6 +307,8 @@
         layerGroup.clearLayers();
         refreshGateChoices();
         drawGate(finish, 'FINISH', '#C6F432', 'FINISH');
+        const centerlineCoords = centerline.map(toLatLng).filter(Boolean);
+        if (centerlineCoords.length >= 2) L.polyline(centerlineCoords, { color: '#38BDF8', weight: 2.5, dashArray: '6, 6', interactive: false }).addTo(layerGroup);
         const sectorColors = ['#F5A524', '#22C55E', '#E879F9', '#FB7185'];
         sectors.forEach((p, i) => drawGate(p, 'S' + (i + 1), sectorColors[Math.min(i, sectorColors.length - 1)], 'S' + (i + 1)));
         drawGate(pitIn, 'PIT IN', '#38BDF8', 'PIT IN'); drawGate(pitOut, 'PIT OUT', '#38BDF8', 'PIT OUT');
@@ -304,7 +360,7 @@
     }
     function fitCircuitView() {
         const locations = [finish, ...sectors, pitIn, pitOut].map(toLatLng).filter(Boolean)
-            .concat(paddock.map(toLatLng).filter(Boolean));
+            .concat(paddock.map(toLatLng).filter(Boolean), centerline.map(toLatLng).filter(Boolean));
         if (locations.length) map.fitBounds(L.latLngBounds(locations).pad(0.2), { maxZoom: 17, animate: false });
     }
     function finishPaddock() { if (paddock.length < 3) { alert('Add at least three paddock corners.'); return; } setStage('SECTOR'); draw(); }
@@ -315,6 +371,7 @@
         if (pitIn) result.boxesEntrada = pitIn;
         if (pitOut) result.boxesSalida = pitOut;
         if (paddock.length >= 3) result.paddock = paddock;
+        if (centerline.length) { result.centerline = centerline; result.centerlineAuto = false; }
         return result;
     }
     function readCircuit(data) {
@@ -322,15 +379,27 @@
         circuitName = data.nombre || circuitName;
         finish = data.meta; sectors = data.sectores; pitIn = data.boxesEntrada || null; pitOut = data.boxesSalida || null;
         paddock = Array.isArray(data.paddock) ? data.paddock : [];
+        centerline = Array.isArray(data.centerline) ? data.centerline.map(toLatLng).filter(Boolean) : [];
+    }
+    function slugifyKey(name) {
+        return name.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    }
+    function hash32(value) {
+        let hash = 0;
+        for (let i = 0; i < value.length; i++) hash = (Math.imul(hash, 31) + value.charCodeAt(i)) | 0;
+        return String(hash);
     }
     async function save() {
         try {
             if (!window.pitFirebaseDb || !firebase.auth().currentUser) throw new Error('Sign in before saving circuits.');
             const geometry = circuitJson();
             const ref = window.pitFirebaseDb.ref('circuits');
-            const target = circuitKey ? ref.child(circuitKey) : ref.push();
+            const geojson = JSON.stringify(geometry);
+            const key = circuitKey || slugifyKey(geometry.nombre);
+            if (!key) throw new Error('Circuit name must contain letters or numbers to create a Firebase key.');
+            const target = ref.child(key);
             circuitKey = target.key;
-            await target.set({ name: geometry.nombre, sectorCount: geometry.sectores.length, signature: JSON.stringify(geometry), updatedAt: Date.now(), geojson: JSON.stringify(geometry) });
+            await target.set({ name: geometry.nombre, sectorCount: geometry.sectores.length, signature: hash32(geojson), updatedAt: Date.now(), geojson });
             alert('Circuit saved successfully.'); close();
         } catch (error) { alert('Could not save circuit: ' + error.message); }
     }
