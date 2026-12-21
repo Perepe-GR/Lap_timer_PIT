@@ -14,13 +14,11 @@ data class CurvilinearPoint(
     val nx: Double = 0.0,
     val ny: Double = 0.0
 )
-
 class TrackCenterline(
     points: List<LatLon>,
     frame: LocalFrame,
     finish: GatePoint? = null
 ) {
-
     internal val frameForRefinement = frame
 
     private val n: Int
@@ -42,7 +40,6 @@ class TrackCenterline(
         val u = if (span > 1e-9) (target - cum[i]) / span else 0.0
         return (xs[i] + (xs[i + 1] - xs[i]) * u) to (ys[i] + (ys[i + 1] - ys[i]) * u)
     }
-
     init {
         require(points.size >= 3) { "La línia central requereix un mínim de 3 punts" }
         val raw = ArrayList<Pair<Double, Double>>(points.size)
@@ -56,7 +53,6 @@ class TrackCenterline(
         if (raw.size >= 4 && hypot(raw.last().first - raw.first().first, raw.last().second - raw.first().second) <= 5.0) {
             raw.removeAt(raw.size - 1)
         }
-
         val aligned = if (finish != null && raw.size >= 3) alignToFinish(raw, frame, finish) else raw
         val closed = ArrayList(aligned)
         if (hypot(closed.last().first - closed.first().first, closed.last().second - closed.first().second) > 1.0) {
@@ -73,7 +69,6 @@ class TrackCenterline(
         }
         totalLengthM = cum[n - 1]
     }
-
     private fun alignToFinish(
         ring: List<Pair<Double, Double>>,
         frame: LocalFrame,
@@ -108,7 +103,6 @@ class TrackCenterline(
                 bestPy = py
             }
         }
-
         val rotated = ArrayList<Pair<Double, Double>>(m + 1)
         when {
             bestU < 0.05 -> {
