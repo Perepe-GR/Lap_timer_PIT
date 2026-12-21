@@ -1,4 +1,6 @@
-package com.ejemplo.laptimer.ui
+﻿package com.ejemplo.laptimer.ui
+
+import com.ejemplo.laptimer.UsbSerialConfig
 
 import android.content.IntentFilter
 import android.os.SystemClock
@@ -44,7 +46,7 @@ fun MainActivity.setupGpsManagers() {
     ContextCompat.registerReceiver(
         this,
         usbSerialManager.permissionReceiver,
-        IntentFilter(UsbSerialManager.ACTION_USB_PERMISSION),
+        IntentFilter(UsbSerialConfig.ACTION_USB_PERMISSION),
         ContextCompat.RECEIVER_NOT_EXPORTED
     )
 }

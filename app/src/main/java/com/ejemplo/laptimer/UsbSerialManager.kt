@@ -28,8 +28,6 @@ class UsbSerialManager(
 ) : SerialInputOutputManager.Listener {
 
     companion object {
-        const val ACTION_USB_PERMISSION = "com.ejemplo.laptimer.USB_PERMISSION"
-        const val BAUD_RATE = 115200
         private const val TAG = "UsbSerialManager"
     }
 
@@ -47,19 +45,14 @@ class UsbSerialManager(
             if (port != null) {
                 val idleMs = System.currentTimeMillis() - lastDataReceivedMs
                 if (idleMs > 4000L) {
-                    Log.w(TAG, "Watchdog: No NMEA data received for ${idleMs}ms. Auto-recovering USB port...")
+                    Log.w(TAG, "Watchdog: No NMEA data for ${idleMs}ms. Recovering...")
                     onStatus("Reconnecting USB GPS...")
-                    try {
-                        openPort()
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Watchdog auto-reconnect failed: ${e.message}")
-                    }
+                    try { openPort() } catch (e: Exception) { Log.e(TAG, "Watchdog failed: ${e.message}") }
                     lastDataReceivedMs = System.currentTimeMillis()
                 }
             } else {
-                val driver = findDriver()
-                if (driver != null) {
-                    Log.i(TAG, "Watchdog: Found disconnected USB driver. Auto-connecting...")
+                findDriver()?.let { driver ->
+                    Log.i(TAG, "Watchdog: Found USB driver. Connecting...")
                     openPort()
                 }
             }
@@ -73,23 +66,17 @@ class UsbSerialManager(
             val device = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
             } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+                @Suppress("DEPRECATION") intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
             }
-            Log.i(TAG, "BroadcastReceiver onReceive: action=$action, device=${device?.deviceName}")
+            Log.i(TAG, "BroadcastReceiver: action=$action, device=${device?.deviceName}")
 
-            if (action == ACTION_USB_PERMISSION) {
-                val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
-                if (granted) {
-                    openPort()
-                } else {
-                    onStatus("USB permission denied")
+            when (action) {
+                UsbSerialConfig.ACTION_USB_PERMISSION -> {
+                    if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) openPort()
+                    else onStatus("USB permission denied")
                 }
-            } else if (action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
-                openPort()
-            } else if (action == UsbManager.ACTION_USB_DEVICE_DETACHED) {
-                onStatus("USB Disconnected")
-                disconnect()
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> openPort()
+                UsbManager.ACTION_USB_DEVICE_DETACHED -> { onStatus("USB Disconnected"); disconnect() }
             }
         }
     }
@@ -102,11 +89,7 @@ class UsbSerialManager(
         val defaultDriver = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager).firstOrNull()
         if (defaultDriver != null) return defaultDriver
 
-        val customTable = ProbeTable().apply {
-            addProduct(0x1546, 0x01a9, CdcAcmSerialDriver::class.java)
-            addProduct(0x1546, 0x01a9, FtdiSerialDriver::class.java)
-            addProduct(0x1546, 0x01a9, ProlificSerialDriver::class.java)
-        }
+        val customTable = UsbSerialConfig.createProbeTable()
         return UsbSerialProber(customTable).findAllDrivers(usbManager).firstOrNull()
     }
 
@@ -142,7 +125,7 @@ class UsbSerialManager(
             } else {
                 PendingIntent.FLAG_UPDATE_CURRENT
             }
-            val permissionIntent = PendingIntent.getBroadcast(context, 0, Intent(ACTION_USB_PERMISSION), flags)
+            val permissionIntent = PendingIntent.getBroadcast(context, 0, Intent(UsbSerialConfig.ACTION_USB_PERMISSION), flags)
             usbManager.requestPermission(device, permissionIntent)
             onStatus("Requesting USB permission...")
             return
@@ -162,7 +145,7 @@ class UsbSerialManager(
         val p = driver.ports[0]
         try {
             p.open(connection)
-            p.setParameters(BAUD_RATE, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+            p.setParameters(UsbSerialConfig.BAUD_RATE, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
         } catch (e: Exception) {
             onStatus("USB error: ${e.message}")
             runCatching { p.close() }
