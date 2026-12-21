@@ -1,6 +1,5 @@
 package com.ejemplo.laptimer
 
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -129,40 +128,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-
-        debugLogger.startSession()
-        setupWindowAndDisplay()
-        bindings = MainActivityBindings(this)
-        setupGpsManagers()
-
-        store = CircuitStore(this); statsStore = StatsStore(this)
-        sessionStore = SessionStore(this); raceStore = RaceStore(this)
-        settings = NetSettings(this)
-        recorder = SessionRecorder(sessionStore) { settings.saveTrace }
-        stint = loadStint(); resumeRace()
-
-        circuit = store.loadActive()
-        engine = circuit?.let { buildEngine(it, true) }
-
-        link = FirebaseRestLink(
-            settings, { buildTelemetry() },
-            { msgs -> runOnUiThread { showPitMessages(msgs) } },
-            { req -> runOnUiThread { onPanelCommand(req) } },
-            { st -> runOnUiThread { netStatus = st; renderNet() } }
-        )
-
-        setupClickListeners()
-        resetDisplay(); applyThemeStyles(); refreshTop(); renderNet(); renderBottom()
-        ThemeManager.onThemeChanged = { runOnUiThread { applyThemeStyles() } }
+        initializeMainScreen()
 
         intent.getStringExtra("recon")?.let { startRecon(it) }
         if (intent.getBooleanExtra("demo", false)) startDemo()
         if (intent.getBooleanExtra("pitlaneActive", false)) {
             enterPit()
         }
-
-        showTopBar()
     }
 
     override fun onResume() {
@@ -194,15 +166,6 @@ class MainActivity : AppCompatActivity() {
         usbSerialManager.shutdown()
         engineThread.quitSafely()
         super.onDestroy()
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 101) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                connectGps()
-            }
-        }
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
