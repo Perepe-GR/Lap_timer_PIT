@@ -1,7 +1,7 @@
 (function () {
     const defaultWidth = 5;
-    let map, layerGroup, circuitKey = null, circuitName = '', stage = 'FINISH', finish = null;
-    let sectors = [], pitIn = null, pitOut = null, paddock = [], pendingFinish = null;
+    let map, layerGroup, dragLayer, circuitKey = null, circuitName = '', stage = 'FINISH', finish = null;
+    let sectors = [], pitIn = null, pitOut = null, paddock = [], pendingFinish = null, pendingCursor = null, selectedGate = null;
     const $ = id => document.getElementById(id);
 
     function ensurePanel() {
@@ -10,15 +10,18 @@
         modal.id = 'circuit-editor-modal';
         modal.className = 'hidden fixed inset-0 z-[2000] bg-slate-950/90 p-3 md:p-8';
         modal.innerHTML = `<div class="mx-auto flex h-full max-w-7xl flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-800 shadow-2xl">
-          <div class="flex items-center justify-between border-b border-slate-700 p-4"><div><h2 class="text-lg font-bold text-sky-400">Circuit Editor</h2><p id="circuit-editor-status" class="text-xs text-slate-400">Click on the map to place FINISH.</p></div><button id="circuit-close" class="rounded bg-slate-700 px-3 py-2 text-sm font-bold">CLOSE</button></div>
-          <div class="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[300px_1fr]"><aside class="space-y-3 overflow-y-auto border-r border-slate-700 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 p-4"><div><h2 class="text-lg font-bold text-sky-400">Circuit Editor</h2><p id="circuit-editor-status" class="text-sm font-semibold text-emerald-300" aria-live="polite">Step 1: Click on track to place line</p></div><div class="flex flex-1 flex-wrap justify-end gap-2"><div class="relative flex min-w-[240px] flex-1 gap-2"><input id="circuit-search" type="search" placeholder="Search track or town (e.g. Cardedeu)..." class="min-w-0 flex-1 rounded border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"><button id="circuit-search-button" class="rounded bg-sky-700 px-3 py-2 text-xs font-bold">SEARCH</button><div id="circuit-search-results" class="absolute left-0 right-0 top-full z-[2100] mt-1 hidden max-h-60 overflow-y-auto rounded border border-slate-600 bg-slate-900 shadow-xl"></div></div><button id="circuit-close" class="rounded bg-slate-700 px-3 py-2 text-sm font-bold">CLOSE</button></div></div>
+          <div class="grid" style="grid-template-columns: 320px 1fr; height: calc(85vh - 56px); overflow: hidden;"><aside class="space-y-3 overflow-y-auto border-r border-slate-700 p-4">
             <label class="block text-xs font-bold uppercase text-slate-400">Circuit Name<input id="circuit-name" class="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"></label>
             <div class="grid grid-cols-2 gap-2"><label class="text-xs text-slate-400">Left width (m)<input id="width-left" type="number" min="0.1" step="0.5" value="5" class="mt-1 w-full rounded bg-slate-900 p-2 text-white"></label><label class="text-xs text-slate-400">Right width (m)<input id="width-right" type="number" min="0.1" step="0.5" value="5" class="mt-1 w-full rounded bg-slate-900 p-2 text-white"></label></div>
-            <div class="grid grid-cols-2 gap-2"><button data-stage="FINISH" class="stage-btn rounded bg-sky-700 p-2 text-xs font-bold">FINISH</button><button data-stage="SECTOR" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">ADD SECTOR</button><button data-stage="PIT IN" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">PIT IN</button><button data-stage="PIT OUT" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">PIT OUT</button><button data-stage="PADDOCK" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">PADDOCK</button><button id="paddock-finish" class="rounded bg-slate-700 p-2 text-xs font-bold">FINISH PADDOCK</button></div>
+            <label class="block text-xs text-slate-400">Edit direction of<select id="heading-gate" class="mt-1 w-full rounded bg-slate-900 p-2 text-white"><option value="FINISH">FINISH</option></select></label>
+            <div class="grid grid-cols-[1fr_auto_auto] items-end gap-2"><label class="text-xs text-slate-400">Heading (°)<input id="heading-value" type="number" min="0" max="359.9" step="0.1" value="0" class="mt-1 w-full rounded bg-slate-900 p-2 font-mono text-white"></label><button id="heading-apply" class="rounded bg-emerald-700 p-2 text-xs font-bold">SET DIRECTION</button><button id="gate-delete" class="rounded border border-red-800 bg-red-950/70 p-2 text-xs font-bold text-red-300">DELETE SELECTED</button></div>
+            <div class="grid grid-cols-2 gap-2"><button data-stage="FINISH" class="stage-btn rounded bg-sky-700 p-2 text-xs font-bold">FINISH</button><button data-stage="SECTOR" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">ADD SECTOR</button><button data-stage="PIT IN" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">PIT IN</button><button data-stage="PIT OUT" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">PIT OUT</button><button data-stage="PADDOCK" class="stage-btn rounded bg-slate-700 p-2 text-xs font-bold">PADDOCK</button><button id="paddock-finish" class="rounded bg-slate-700 p-2 text-xs font-bold">FINISH PADDOCK</button><button id="paddock-clear" class="col-span-2 rounded border border-red-900 bg-red-950/50 p-2 text-xs font-bold text-red-300">CLEAR PADDOCK</button></div>
+            <div><h3 class="text-xs font-bold uppercase tracking-wide text-slate-400">Created Elements</h3><div id="gate-list" class="mt-1 space-y-1"></div></div>
             <p class="text-xs leading-relaxed text-slate-400">Place FINISH, then click again to set its heading. Add sectors and optional pit gates. For PADDOCK, click polygon corners then finish.</p>
             <div class="grid grid-cols-2 gap-2"><button id="circuit-import" class="rounded bg-slate-700 p-2 text-xs font-bold">IMPORT JSON</button><button id="circuit-export" class="rounded bg-slate-700 p-2 text-xs font-bold">EXPORT JSON</button><button id="circuit-save" class="col-span-2 rounded bg-emerald-700 p-2 text-xs font-bold">SAVE CIRCUIT</button></div>
             <input id="circuit-file" type="file" accept=".json,application/json" class="hidden">
-          </aside><div id="circuit-map" class="min-h-[50vh] md:min-h-0"></div></div>
+          </aside><div id="circuit-map" style="width: 100%; height: 100%; position: relative; overflow: hidden;"></div></div>
         </div>`;
         document.body.appendChild(modal);
         $('circuit-close').onclick = close;
@@ -27,7 +30,26 @@
         $('circuit-import').onclick = () => $('circuit-file').click();
         $('circuit-file').onchange = importJson;
         $('paddock-finish').onclick = finishPaddock;
+        $('paddock-clear').onclick = () => { paddock = []; draw(); };
+        $('gate-delete').onclick = deleteSelectedGate;
+        $('heading-gate').onchange = syncHeading;
+        ['width-left', 'width-right'].forEach(id => {
+            $(id).addEventListener('change', applyWidths);
+            $(id).addEventListener('blur', applyWidths);
+            $(id).addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); applyWidths(); } });
+        });
+        $('heading-value').addEventListener('change', () => applyHeading(false));
+        $('heading-value').addEventListener('blur', () => applyHeading(false));
+        $('heading-value').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); applyHeading(false); } });
+        $('heading-apply').onclick = () => applyHeading(true);
+        $('circuit-search-button').onclick = searchLocations;
+        $('circuit-search').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); searchLocations(); } });
         document.querySelectorAll('.stage-btn').forEach(button => button.onclick = () => setStage(button.dataset.stage));
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Delete' || $('circuit-editor-modal')?.classList.contains('hidden')) return;
+            if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target?.isContentEditable) return;
+            event.preventDefault(); deleteSelectedGate();
+        });
     }
 
     function open(key, data) {
@@ -39,44 +61,251 @@
             try { readCircuit(typeof data.geojson === 'string' ? JSON.parse(data.geojson) : data.geojson); } catch (error) { alert('Unable to read circuit geometry: ' + error.message); }
         }
         $('circuit-name').value = circuitName;
-        $('circuit-editor-modal').classList.remove('hidden');
-        if (!map) {
-            map = L.map('circuit-map').setView([41.4, 2.1], 13);
-            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 19 }).addTo(map);
-            layerGroup = L.layerGroup().addTo(map);
-            map.on('click', onMapClick);
-        }
-        setTimeout(() => { map.invalidateSize(); draw(); }, 100);
+        const modal = $('circuit-editor-modal');
+        modal.classList.remove('hidden');
+        requestAnimationFrame(() => {
+            if (!map) {
+                map = L.map('circuit-map').setView([41.65, 2.05], 9);
+                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 18, maxZoom: 20, attribution: 'Tiles &copy; Esri' }).addTo(map);
+                layerGroup = L.layerGroup().addTo(map);
+                dragLayer = L.layerGroup().addTo(map);
+                map.on('click', onMapClick);
+                map.on('mousemove', event => {
+                    if (!pendingFinish || map.distance(pendingFinish, event.latlng) <= 1) return;
+                    pendingCursor = event.latlng;
+                    draw();
+                });
+            }
+            setTimeout(() => {
+            map.invalidateSize(true);
+            if (key && data) fitCircuitView();
+            draw();
+            }, 60);
+        });
         setStage('FINISH');
     }
-    function reset() { finish = null; sectors = []; pitIn = null; pitOut = null; paddock = []; pendingFinish = null; }
+    function reset() { finish = null; sectors = []; pitIn = null; pitOut = null; paddock = []; pendingFinish = null; pendingCursor = null; selectedGate = 'FINISH'; }
     function close() { $('circuit-editor-modal').classList.add('hidden'); }
-    function setStage(next) { stage = next; pendingFinish = null; $('circuit-editor-status').textContent = next === 'PADDOCK' ? 'Click map corners to draw paddock, then finish polygon.' : next === 'FINISH' ? 'Click once to place FINISH, then click again to set heading.' : `Click on the map to place ${next === 'SECTOR' ? 'S' + (sectors.length + 1) : next}.`; }
-    function point(latlng, heading) { return { lat: latlng.lat, lon: latlng.lng, rumbo: heading || 0, anchoIzq: Number($('width-left').value) || defaultWidth, anchoDer: Number($('width-right').value) || defaultWidth }; }
+    function setStage(next) { stage = next; pendingFinish = null; pendingCursor = null; $('circuit-editor-status').textContent = next === 'PADDOCK' ? 'Click map corners to draw paddock, then finish polygon.' : next === 'FINISH' || next === 'SECTOR' || next === 'PIT IN' || next === 'PIT OUT' ? 'Step 1: Click on track to place line' : `Click on the map to place ${next}.`; draw(); }
+    function toLatLng(pt) {
+        if (!pt) return null;
+        const lat = Number(Array.isArray(pt) ? pt[0] : pt.lat);
+        const lon = Number(Array.isArray(pt) ? pt[1] : (pt.lon ?? pt.lng));
+        return Number.isFinite(lat) && Number.isFinite(lon) ? [lat, lon] : null;
+    }
+    function point(latlng, heading) {
+        const coords = toLatLng(latlng);
+        if (!coords) return null;
+        const width = id => { const value = Number($(id).value); return Number.isFinite(value) && value > 0 ? value : defaultWidth; };
+        return { lat: coords[0], lon: coords[1], rumbo: Number.isFinite(heading) ? heading : 0, anchoIzq: width('width-left'), anchoDer: width('width-right') };
+    }
+    function bearingDeg(a, b) {
+        const start = toLatLng(a), end = toLatLng(b);
+        if (!start || !end || (start[0] === end[0] && start[1] === end[1])) return 0;
+        const rad = Math.PI / 180, lat1 = start[0] * rad, lat2 = end[0] * rad;
+        const dLon = (end[1] - start[1]) * rad;
+        const y = Math.sin(dLon) * Math.cos(lat2);
+        const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+        const bearing = (Math.atan2(y, x) / rad + 360) % 360;
+        return Number.isFinite(bearing) ? bearing : 0;
+    }
+    function offsetPoint(pt, bearing, distance) {
+        const coords = toLatLng(pt);
+        if (!coords || !Number.isFinite(bearing) || !Number.isFinite(distance)) return null;
+        const radius = 6378137, rad = Math.PI / 180, angular = distance / radius;
+        const lat1 = coords[0] * rad, lon1 = coords[1] * rad, brng = bearing * rad;
+        const lat2 = Math.asin(Math.sin(lat1) * Math.cos(angular) + Math.cos(lat1) * Math.sin(angular) * Math.cos(brng));
+        const lon2 = lon1 + Math.atan2(Math.sin(brng) * Math.sin(angular) * Math.cos(lat1), Math.cos(angular) - Math.sin(lat1) * Math.sin(lat2));
+        const result = { lat: lat2 / rad, lon: ((lon2 / rad + 540) % 360) - 180 };
+        return toLatLng(result) ? result : null;
+    }
     function onMapClick(event) {
-        if (stage === 'PADDOCK') { paddock.push([event.latlng.lat, event.latlng.lng]); draw(); return; }
-        if (stage === 'FINISH' && pendingFinish) {
-            const a = map.latLngToLayerPoint([pendingFinish.lat, pendingFinish.lon]);
-            const b = map.latLngToLayerPoint(event.latlng);
-            finish = point(pendingFinish, (Math.atan2(b.x - a.x, a.y - b.y) * 180 / Math.PI + 360) % 360);
-            pendingFinish = null; draw(); setStage('SECTOR'); return;
+        if (stage === 'PADDOCK') { const coords = toLatLng(event.latlng); if (coords) paddock.push(coords); draw(); return; }
+        if (pendingFinish) {
+            if (map.distance(pendingFinish, event.latlng) <= 1) return;
+            const heading = bearingDeg(pendingFinish, event.latlng);
+            const gate = point(pendingFinish, heading);
+            if (!gate) { pendingFinish = null; pendingCursor = null; draw(); return; }
+            if (stage === 'FINISH') finish = gate;
+            else if (stage === 'SECTOR') sectors.push(gate);
+            else if (stage === 'PIT IN') pitIn = gate;
+            else if (stage === 'PIT OUT') pitOut = gate;
+            pendingFinish = null; pendingCursor = null; selectedGate = gateId(gate); stage = 'IDLE'; refreshGateChoices(); draw();
+            $('circuit-editor-status').textContent = 'Direction set. Choose another gate type or adjust Heading (°).';
+            return;
         }
-        if (stage === 'FINISH') { pendingFinish = event.latlng; $('circuit-editor-status').textContent = 'Click a second point along the direction of travel to set heading.'; }
-        else if (stage === 'SECTOR') sectors.push(point(event.latlng, 0));
-        else if (stage === 'PIT IN') pitIn = point(event.latlng, 0);
-        else if (stage === 'PIT OUT') pitOut = point(event.latlng, 0);
+        if (['FINISH', 'SECTOR', 'PIT IN', 'PIT OUT'].includes(stage)) { const coords = toLatLng(event.latlng); if (!coords) return; pendingFinish = { lat: coords[0], lon: coords[1] }; pendingCursor = null; $('circuit-editor-status').textContent = 'Step 2: Click ahead in driving direction'; draw(); }
+    }
+    function gateId(p) { return p === finish ? 'FINISH' : p === pitIn ? 'PIT IN' : p === pitOut ? 'PIT OUT' : `S${sectors.indexOf(p) + 1}`; }
+    function gateEntries() { return [['FINISH', finish], ...sectors.map((p, i) => [`S${i + 1}`, p]), ['PIT IN', pitIn], ['PIT OUT', pitOut]].filter(entry => entry[1]); }
+    function refreshGateChoices() {
+        const select = $('heading-gate'); if (!select) return;
+        select.innerHTML = '';
+        gateEntries().forEach(([id]) => { const option = document.createElement('option'); option.value = id; option.textContent = id; select.appendChild(option); });
+        if (!gateEntries().some(([id]) => id === selectedGate)) selectedGate = gateEntries()[0]?.[0] || 'FINISH';
+        select.value = selectedGate; syncHeading();
+    }
+    function selectedPoint() { return gateEntries().find(([id]) => id === $('heading-gate')?.value)?.[1]; }
+    function syncHeading() {
+        const p = selectedPoint();
+        if (!p) return;
+        $('heading-value').value = Number(p.rumbo || 0).toFixed(1);
+        $('width-left').value = Number(p.anchoIzq || defaultWidth);
+        $('width-right').value = Number(p.anchoDer || defaultWidth);
+    }
+    function applyHeading(announce) {
+        const p = selectedPoint(), value = Number($('heading-value').value);
+        if (!p || !Number.isFinite(value)) return;
+        p.rumbo = (value % 360 + 360) % 360;
+        if (announce) $('circuit-editor-status').textContent = `Direction set to ${p.rumbo.toFixed(1)}°.`;
         draw();
     }
-    function drawGate(p, label, color) { if (!p) return; L.circleMarker([p.lat, p.lon], { radius: 7, color, fillColor: color, fillOpacity: 1 }).bindTooltip(label).addTo(layerGroup); }
+    function applyWidths() {
+        const p = selectedPoint();
+        if (!p) return;
+        const left = Number($('width-left').value), right = Number($('width-right').value);
+        if (Number.isFinite(left) && left > 0) p.anchoIzq = left;
+        if (Number.isFinite(right) && right > 0) p.anchoDer = right;
+        draw();
+    }
+    async function searchLocations() {
+        const query = $('circuit-search').value.trim(), results = $('circuit-search-results');
+        results.innerHTML = '';
+        if (!query) { results.classList.add('hidden'); return; }
+        results.classList.remove('hidden');
+        const loading = document.createElement('div'); loading.className = 'px-3 py-2 text-sm text-slate-400'; loading.textContent = 'Searching...'; results.appendChild(loading);
+        try {
+            const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(query)}`, { headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error('Location search failed.');
+            const locations = await response.json();
+            results.innerHTML = '';
+            if (!locations.length) { results.textContent = 'No locations found.'; return; }
+            locations.forEach(location => {
+                const button = document.createElement('button'); button.type = 'button';
+                button.className = 'block w-full border-b border-slate-700 px-3 py-2 text-left text-sm text-white hover:bg-slate-800';
+                button.textContent = location.display_name;
+                button.onclick = () => { map.setView([Number(location.lat), Number(location.lon)], 17); results.classList.add('hidden'); results.innerHTML = ''; };
+                results.appendChild(button);
+            });
+        } catch (error) { results.textContent = error.message || 'Location search failed.'; }
+    }
+    function selectGate(id) {
+        selectedGate = id;
+        const select = $('heading-gate');
+        if (select) select.value = id;
+        syncHeading();
+        draw();
+    }
+    function deleteSelectedGate() {
+        const id = $('heading-gate')?.value || selectedGate;
+        if (id === 'FINISH') finish = null;
+        else if (id === 'PIT IN') pitIn = null;
+        else if (id === 'PIT OUT') pitOut = null;
+        else if (/^S\d+$/.test(id || '')) sectors.splice(Number(id.slice(1)) - 1, 1);
+        else return;
+        selectedGate = gateEntries()[0]?.[0] || 'FINISH';
+        refreshGateChoices(); draw();
+    }
+    function drawGate(p, label, color, id = null) {
+        if (!p) return;
+        const centerCoords = toLatLng(p);
+        if (!centerCoords) return;
+        const lat = centerCoords[0], lon = centerCoords[1];
+        const rumbo = Number.isFinite(Number(p.rumbo)) ? Number(p.rumbo) : 0;
+        const anchoIzq = Number.isFinite(Number(p.anchoIzq)) ? Number(p.anchoIzq) : defaultWidth;
+        const anchoDer = Number.isFinite(Number(p.anchoDer)) ? Number(p.anchoDer) : defaultWidth;
+        const leftEnd = offsetPoint(p, rumbo - 90, anchoIzq), rightEnd = offsetPoint(p, rumbo + 90, anchoDer);
+        const ends = [toLatLng(leftEnd), toLatLng(rightEnd)];
+        if (ends.every(Boolean)) {
+            if (label === 'FINISH') {
+                L.polyline(ends, { color: '#000000', weight: 9, opacity: 1 }).addTo(layerGroup);
+                L.polyline(ends, { color: '#ffffff', weight: 6, opacity: 1, dashArray: '8 8' }).addTo(layerGroup);
+            } else L.polyline(ends, { color, weight: 4, opacity: 0.95 }).addTo(layerGroup);
+        }
+        const tip = toLatLng(offsetPoint(p, rumbo, 18));
+        if (tip) L.polyline([centerCoords, tip], { color, weight: 2, opacity: 1 }).addTo(layerGroup);
+        const selected = id && id === selectedGate;
+        const markerColor = selected ? '#ffffff' : color;
+        const arrow = `<svg width="10" height="10" viewBox="0 0 10 10" style="transform:rotate(${rumbo}deg)"><path d="M5 0 L10 10 L5 7 L0 10 Z" fill="${color}"/></svg>`;
+        const arrowPoint = offsetPoint(p, rumbo, 18);
+        if (arrowPoint) L.marker(toLatLng(arrowPoint), { interactive: false, icon: L.divIcon({ className: '', html: arrow, iconSize: [10, 10], iconAnchor: [5, 5] }) }).addTo(layerGroup);
+        const markerCoords = toLatLng([lat, lon]);
+        if (markerCoords) {
+            const badgeText = label === 'FINISH' ? 'M' : label.replace('PIT ', '');
+            const marker = L.marker(markerCoords, { draggable: Boolean(id), autoPan: false, icon: L.divIcon({ className: '', html: `<div style="box-sizing:border-box;width:24px;height:24px;border:2px solid ${markerColor};border-radius:50%;background:#0B0D10;color:${markerColor};display:flex;align-items:center;justify-content:center;font:700 9px monospace">${badgeText}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }) }).bindTooltip(label).addTo(layerGroup);
+            if (id) {
+                marker.on('click', event => { L.DomEvent.stopPropagation(event); selectGate(id); });
+                marker.on('drag', event => {
+                    p.lat = event.latlng.lat; p.lon = event.latlng.lng;
+                    dragLayer.clearLayers();
+                    const mainLayer = layerGroup;
+                    layerGroup = dragLayer; drawGate(p, label, color); layerGroup = mainLayer;
+                });
+                marker.on('dragend', event => {
+                    p.lat = event.target.getLatLng().lat; p.lon = event.target.getLatLng().lng;
+                    selectGate(id); draw();
+                });
+            }
+        }
+    }
     function draw() {
-        if (!layerGroup) return;
+        if (!map || !map._loaded || !layerGroup) return;
         layerGroup.clearLayers();
-        drawGate(finish, 'FINISH', '#22c55e'); sectors.forEach((p, i) => drawGate(p, 'S' + (i + 1), '#38bdf8'));
-        drawGate(pitIn, 'PIT IN', '#f59e0b'); drawGate(pitOut, 'PIT OUT', '#f97316');
-        if (pendingFinish) drawGate({ lat: pendingFinish.lat, lon: pendingFinish.lng }, 'Set heading', '#fff');
-        if (paddock.length) L.polygon(paddock, { color: '#a78bfa', fillOpacity: 0.2 }).addTo(layerGroup);
-        const locations = [finish, ...sectors, pitIn, pitOut].filter(Boolean).map(p => [p.lat, p.lon]).concat(paddock);
-        if (locations.length) map.fitBounds(L.latLngBounds(locations).pad(0.2), { maxZoom: 17 });
+        refreshGateChoices();
+        drawGate(finish, 'FINISH', '#C6F432', 'FINISH');
+        const sectorColors = ['#F5A524', '#22C55E', '#E879F9', '#FB7185'];
+        sectors.forEach((p, i) => drawGate(p, 'S' + (i + 1), sectorColors[Math.min(i, sectorColors.length - 1)], 'S' + (i + 1)));
+        drawGate(pitIn, 'PIT IN', '#38BDF8', 'PIT IN'); drawGate(pitOut, 'PIT OUT', '#38BDF8', 'PIT OUT');
+        renderGateList();
+        if (pendingFinish) {
+            const cursor = pendingCursor;
+            const startCoords = toLatLng(pendingFinish), cursorCoords = toLatLng(cursor);
+            if (startCoords && cursorCoords && map.distance(pendingFinish, cursor) > 1) {
+                L.polyline([startCoords, cursorCoords], { color: '#fff', weight: 4, dashArray: '8 6' }).addTo(layerGroup);
+                const angle = bearingDeg(pendingFinish, cursor);
+                drawGate(point(pendingFinish, angle), 'Preview direction', '#22c55e');
+            } else L.marker(startCoords, { icon: L.divIcon({ className: '', html: '<div style="width:12px;height:12px;border:3px solid white;border-radius:50%;background:#0ea5e9"></div>', iconSize: [12, 12], iconAnchor: [6, 6] }) }).bindTooltip('Pending').addTo(layerGroup);
+        }
+        const validPaddock = paddock.filter(pair => Array.isArray(pair) && pair.length >= 2 && Number.isFinite(Number(pair[0])) && Number.isFinite(Number(pair[1]))).map(pair => [Number(pair[0]), Number(pair[1])]);
+        const paddockCoords = validPaddock.map(toLatLng).filter(Boolean);
+        if (paddockCoords.length >= 3) L.polygon(paddockCoords, { color: '#a78bfa', fillOpacity: 0.2, interactive: false }).addTo(layerGroup);
+        paddock.forEach((vertex, index) => {
+            const coords = toLatLng(vertex);
+            if (!coords) return;
+            const marker = L.marker(coords, { draggable: true, autoPan: false, icon: L.divIcon({ className: '', html: '<div style="width:10px;height:10px;border:2px solid white;border-radius:2px;background:#a78bfa"></div>', iconSize: [10, 10], iconAnchor: [5, 5] }) }).addTo(layerGroup);
+            marker.on('click', event => L.DomEvent.stopPropagation(event));
+            marker.on('drag', event => {
+                paddock[index] = [event.latlng.lat, event.latlng.lng];
+                dragLayer.clearLayers();
+                if (paddock.length >= 3) L.polygon(paddock.map(toLatLng).filter(Boolean), { color: '#a78bfa', fillOpacity: 0.2, interactive: false }).addTo(dragLayer);
+            });
+            marker.on('dragend', event => { paddock[index] = [event.target.getLatLng().lat, event.target.getLatLng().lng]; draw(); });
+        });
+    }
+    function renderGateList() {
+        const list = $('gate-list'); if (!list) return;
+        list.innerHTML = '';
+        const entries = gateEntries();
+        if (!entries.length) list.innerHTML = '<p class="text-xs text-slate-500">No gates created.</p>';
+        entries.forEach(([id]) => {
+            const row = document.createElement('div');
+            row.className = `flex items-center justify-between rounded px-2 py-1 text-xs ${id === selectedGate ? 'bg-slate-700 text-white' : 'bg-slate-900 text-slate-300'}`;
+            const select = document.createElement('button'); select.type = 'button'; select.className = 'flex-1 text-left font-mono font-bold'; select.textContent = id; select.onclick = () => selectGate(id);
+            const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'px-2 font-bold text-red-400 hover:text-red-200'; remove.textContent = '×'; remove.setAttribute('aria-label', `Delete ${id}`); remove.onclick = () => { selectGate(id); deleteSelectedGate(); };
+            row.append(select, remove); list.appendChild(row);
+        });
+        if (paddock.length) {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between rounded bg-slate-900 px-2 py-1 text-xs text-slate-300';
+            const name = document.createElement('span'); name.className = 'font-mono font-bold'; name.textContent = 'PADDOCK';
+            const clear = document.createElement('button'); clear.type = 'button'; clear.className = 'px-2 font-bold text-red-400 hover:text-red-200'; clear.textContent = '×'; clear.setAttribute('aria-label', 'Clear PADDOCK'); clear.onclick = () => { paddock = []; draw(); };
+            row.append(name, clear); list.appendChild(row);
+        }
+    }
+    function fitCircuitView() {
+        const locations = [finish, ...sectors, pitIn, pitOut].map(toLatLng).filter(Boolean)
+            .concat(paddock.map(toLatLng).filter(Boolean));
+        if (locations.length) map.fitBounds(L.latLngBounds(locations).pad(0.2), { maxZoom: 17, animate: false });
     }
     function finishPaddock() { if (paddock.length < 3) { alert('Add at least three paddock corners.'); return; } setStage('SECTOR'); draw(); }
     function circuitJson() {
