@@ -32,6 +32,7 @@ internal class LapStateTracker(
     var gapInvalid = false; private set
     private var centerlinePoints = initialCenterline
     private var trackCenterline = LapEvaluator.buildCenterline(centerlinePoints, frame, circuit)
+    private var syntheticReference = false
     private val sectorCalculator = SectorCalculator(n, histBest, sessBest)
     private val deltaCalculator = DeltaCalculator()
 
@@ -43,6 +44,10 @@ internal class LapStateTracker(
                 refSamples = it.ref
                 reference = ReferenceLap(it.ref, trackCenterline)
             }
+        }
+        if (reference == null && circuit.hasCenterline && !circuit.centerlineAuto && trackCenterline != null) {
+            reference = CenterlineRefiner.buildInitialReference(trackCenterline!!)
+            syntheticReference = true
         }
     }
 
@@ -109,6 +114,19 @@ internal class LapStateTracker(
         val (isBest, updateSectors, updatedCl) = LapEvaluator.evaluateNormalLap(n, lap, oldBest, splits, copy, refSamples, invalid, gapInvalid, gapWarning, canSynthesizeCenterline, centerlinePoints, frame)
         if (updateSectors) for (i in splits.indices) if (splits[i] < sessBest[i]) sessBest[i] = splits[i]
         updatedCl?.let { centerlinePoints = it; trackCenterline = LapEvaluator.buildCenterline(it, frame, circuit); onCenterline(it) }
+        val cleanLap = !invalid && !gapInvalid && !gapWarning && splits.size == n && splits.all { it > 0L }
+        if (cleanLap && special == 0 && circuit.hasCenterline && !circuit.centerlineAuto && centerlinePoints != null && copy.size >= 2) {
+            val realLine = copy.map { LatLon(frame.lat(it.y), frame.lon(it.x)) }
+            val refined = CenterlineRefiner.refineBounded(centerlinePoints!!, realLine)
+            centerlinePoints = refined
+            trackCenterline = LapEvaluator.buildCenterline(refined, frame, circuit)
+            onCenterline(refined)
+            if (syntheticReference) {
+                refSamples = copy
+                reference = ReferenceLap(copy, trackCenterline)
+                syntheticReference = false
+            }
+        }
         if (isBest) { bestLapMs = lap; refSamples = copy; reference = ReferenceLap(copy, trackCenterline) }
         else if (updatedCl != null) refSamples?.let { reference = ReferenceLap(it, trackCenterline) }
         emit(LapResult(lapsCompleted, lap, ArrayList(splits), start.roundToLong(), time.roundToLong(), isBest, copy, deltaMs, marks.toList(), 0, flag))

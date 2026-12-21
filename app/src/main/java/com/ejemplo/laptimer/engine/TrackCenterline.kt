@@ -15,23 +15,33 @@ data class CurvilinearPoint(
     val ny: Double = 0.0
 )
 
-/**
- * Representació geomètrica de la línia central del circuit en coordenades de Frenet-Serret (s, d).
- * Permet projectar qualsevol posició GPS a la distància longitudinal s al llarg de la pista,
- * fent que el delta sigui completament independent de la traçada lateral (ràdio en corba).
- * Si rep un GatePoint de meta, alinea s = 0 amb la línia de meta i orienta el recorregut en el seu sentit.
- */
 class TrackCenterline(
     points: List<LatLon>,
     frame: LocalFrame,
     finish: GatePoint? = null
 ) {
 
+    internal val frameForRefinement = frame
+
     private val n: Int
     private val xs: DoubleArray
     private val ys: DoubleArray
     val cum: DoubleArray
     val totalLengthM: Double
+
+    fun pointAt(s: Double): Pair<Double, Double> {
+        val target = s.coerceIn(0.0, totalLengthM)
+        var lo = 0
+        var hi = cum.lastIndex
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (cum[mid] < target) lo = mid + 1 else hi = mid
+        }
+        val i = (lo - 1).coerceAtLeast(0)
+        val span = cum[i + 1] - cum[i]
+        val u = if (span > 1e-9) (target - cum[i]) / span else 0.0
+        return (xs[i] + (xs[i + 1] - xs[i]) * u) to (ys[i] + (ys[i + 1] - ys[i]) * u)
+    }
 
     init {
         require(points.size >= 3) { "La línia central requereix un mínim de 3 punts" }
@@ -138,15 +148,10 @@ class TrackCenterline(
         return rotated
     }
 
-    /**
-     * Projecta ortogonalment el punt (x, y) sobre la línia central.
-     * Retorna el progrés longitudinal s (0..totalLengthM) i la desviació lateral signada d.
-     */
     fun project(x: Double, y: Double, hintIndex: Int = -1): CurvilinearPoint {
         var lo = 0
         var hi = n - 2
 
-        // Finestra de cerca si tenim un índex aproximat
         if (hintIndex in 0..(n - 2)) {
             lo = (hintIndex - 15).coerceAtLeast(0)
             hi = (hintIndex + 30).coerceAtMost(n - 2)
@@ -176,7 +181,6 @@ class TrackCenterline(
                     bestDist = dist
                     bestS = cum[i] + u * (cum[i + 1] - cum[i])
                     val segLen = hypot(sx, sy)
-                    // Normal unitària cap a l'esquerra (-sy, sx)
                     val nx = -sy / segLen
                     val ny = sx / segLen
                     bestD = dx * nx + dy * ny
@@ -188,7 +192,6 @@ class TrackCenterline(
 
         checkRange(lo, hi)
 
-        // Si la distància és alta i la cerca era local, fem cerca global per seguretat
         if (bestDist > 25.0 && (lo > 0 || hi < n - 2)) {
             checkRange(0, n - 2)
         }
