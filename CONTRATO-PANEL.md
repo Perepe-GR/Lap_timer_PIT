@@ -1,13 +1,13 @@
-﻿# Contrato TÃ©cnico: ComunicaciÃ³n App Android â‡„ Panel Pit Web (`CONTRATO-PANEL.md` - V2.8.0)
+# Contrato TÃ©cnico: ComunicaciÃ³n App Android â‡„ Panel Pit Web (`CONTRATO-PANEL.md` - V2.9.0)
 
-Este documento define el protocolo entre la app Android `LapTimer` (V2.8.0) y el panel pit web (Pit Wall): rutas de Firebase Realtime Database, estructura de datos JSON, ciclos de vida, sincronizaciÃ³n offline, autenticaciÃ³n anÃ³nima, validaciones estrictas y roles. El panel debe implementarse estrictamente segÃºn este contrato.
+Este documento define el protocolo entre la app Android `LapTimer` (V2.9.0) y el panel pit web (Pit Wall): rutas de Firebase Realtime Database, estructura de datos JSON, ciclos de vida, sincronizaciÃ³n offline, autenticaciÃ³n anÃ³nima, validaciones estrictas y roles. El panel debe implementarse estrictamente segÃºn este contrato.
 
 ---
 
 ## 1. VersiÃ³n
 
-- **VersiÃ³n de la app:** `"V2.8.0"` (`versionName` en `app/build.gradle.kts`).
-- **Campo de versiÃ³n:** los payloads `live`, `laps` y `races` incluyen obligatoriamente `"version": "V2.8.0"`.
+- **VersiÃ³n de la app:** `"V2.9.0"` (`versionName` en `app/build.gradle.kts`).
+- **Campo de versiÃ³n:** los payloads `live`, `laps` y `races` incluyen obligatoriamente `"version": "V2.9.0"`.
 - **Independencia del panel:** el panel web (`pit-panel/index.html`) opera sobre este contrato de sincronizaciÃ³n.
 
 ---
@@ -88,14 +88,14 @@ Para evitar condiciones de carrera y duplicidades entre mÃºltiples dispositivo
 
 - **Ruta:** `/rooms/{roomCode}/live/{carId}`
 - **Campos:**
-  - `version` (String): `"V2.8.0"`.
+  - `version` (String): `"V2.9.0"`.
   - `car` (String): Nombre del coche (ej. `"GR86"`).
   - `driver` (String): Nombre del piloto actual.
   - `zone` (String): `"track"`, `"pit"` o `"paddock"`.
   - `lat` (Double), `lon` (Double), `kmh` (Int), `lap` (Int), `timeMs` (Long), `bestMs` (Long, nullable), `bat` (Int, porcentaje baterÃ­a 0-100), `stint` (Int), `t` (Long).
 - **Ejemplo:**
 ```json
-  "version": "V2.8.0",
+  "version": "V2.9.0",
 {
   "car": "GR86",
   "driver": "Driver 1",
@@ -114,11 +114,11 @@ Para evitar condiciones de carrera y duplicidades entre mÃºltiples dispositivo
 
 ### D. Registro de Vuelta (`laps/{carId}/{lapKey}`)
 
-  - `version` (String): `"V2.8.0"`.
+  - `version` (String): `"V2.9.0"`.
 - **Ruta:** `/rooms/{roomCode}/laps/{carId}/{lapKey}` (`lapKey` = `"L" + timestamp`)
 - **Campos:**
   - `n` (Int), `ms` (Long), `k` (Int), `d` (String), `st` (Int), `sectorsComplete` (Boolean), `sectors` (Object), `t` (Long).
-  "version": "V2.8.0",
+  "version": "V2.9.0",
 - **Ejemplo:**
 ```json
 {
