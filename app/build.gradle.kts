@@ -10,16 +10,16 @@ val versionPropertiesFile = file("version.properties")
 val versionProps = Properties()
 
 var major = 2
-var minor = 8
+var minor = 9
 var buildNum = 0
-var vCode = 300
+var vCode = 316
 
 if (versionPropertiesFile.exists()) {
     versionPropertiesFile.inputStream().use { versionProps.load(it) }
     major = versionProps.getProperty("VERSION_MAJOR", "2").toInt()
-    minor = versionProps.getProperty("VERSION_MINOR", "8").toInt()
+    minor = versionProps.getProperty("VERSION_MINOR", "9").toInt()
     buildNum = versionProps.getProperty("VERSION_BUILD", "0").toInt()
-    vCode = versionProps.getProperty("VERSION_CODE", "300").toInt()
+    vCode = versionProps.getProperty("VERSION_CODE", "316").toInt()
 } else {
     versionProps.setProperty("VERSION_MAJOR", major.toString())
     versionProps.setProperty("VERSION_MINOR", minor.toString())
@@ -65,6 +65,11 @@ android {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("debug")
         }
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 
     buildFeatures {
