@@ -46,7 +46,9 @@ class CircuitStore(private val context: Context) {
                         var changed = false
                         for (child in snapshot.children) {
                             val geo = child.child("geojson").value?.toString()
-                            acceptCircuit(geo ?: child.value?.let { (it as? Map<*, *>)?.let { m -> JSONObject(m).toString() } }, child.hasChild("finish")) { changed = true }
+                            val raw = geo ?: child.value?.let { (it as? Map<*, *>)?.let { m -> JSONObject(m).toString() } }
+                            val cover = child.child("coverUrl").value?.toString()
+                            acceptCircuit(raw, child.hasChild("finish"), cover, child.child("official").value as? Boolean) { changed = true }
                         }
                         if (changed) onUpdated?.invoke()
                     }
@@ -55,10 +57,14 @@ class CircuitStore(private val context: Context) {
         } catch (_: Exception) { /* Fallback to HTTP sync. */ }
     }
 
-    private fun acceptCircuit(raw: String?, allowLegacy: Boolean, changed: () -> Unit) {
+    private fun acceptCircuit(raw: String?, allowLegacy: Boolean, coverUrl: String? = null,
+                              remoteOfficial: Boolean? = null, changed: () -> Unit) {
         if (raw.isNullOrBlank()) return
         runCatching {
-            val c = CircuitSerializer.fromJson(raw)
+            val parsed = CircuitSerializer.fromJson(raw)
+            val local = list().firstOrNull { it.name == parsed.name }
+            val official = remoteOfficial ?: if (local?.official == true) true else parsed.official
+            val c = parsed.copy(official = official, coverUrl = coverUrl?.takeIf { it.isNotBlank() } ?: parsed.coverUrl)
             if (allowLegacy || raw.isNotBlank()) {
                 val f = fileFor(c.name); val json = CircuitSerializer.toJson(c)
                 if (!f.exists() || f.readText() != json) { saveLocalOnly(c); changed() }
@@ -82,7 +88,8 @@ class CircuitStore(private val context: Context) {
                         while (keys.hasNext()) {
                             val obj = root.optJSONObject(keys.next()) ?: continue
                             val geo = obj.optString("geojson", "")
-                            acceptCircuit(geo.ifBlank { if (obj.has("finish")) obj.toString() else null }, obj.has("finish")) { changed = true }
+                            val cover = obj.optString("coverUrl", "").takeIf { it.isNotBlank() && it != "null" }
+                            acceptCircuit(geo.ifBlank { if (obj.has("finish")) obj.toString() else null }, obj.has("finish"), cover, obj.optBoolean("official").takeIf { obj.has("official") }) { changed = true }
                         }
                     }
                 }
@@ -91,31 +98,47 @@ class CircuitStore(private val context: Context) {
         }.start()
     }
 
-    fun delete(name: String) { fileFor(name).delete() }
+    fun delete(name: String) { deleteLocalOnly(name) }
+    fun deleteLocalOnly(name: String) {
+        fileFor(name).delete()
+        if (activeName == name) activeName = null
+    }
+    fun loadAll(): List<Circuit> = list()
     /** Deletes local data and removes only non-official circuits owned by this user or unclaimed. */
-    fun deleteFromFirebase(name: String, isAdmin: Boolean): Boolean {
+    fun deleteFromFirebase(name: String, isAdmin: Boolean, onFailure: (String) -> Unit = {}): Boolean {
         val circuit = list().firstOrNull { it.name == name } ?: return false
-        delete(name)
+        deleteLocalOnly(name)
         val uid = FirebaseAuthManager.currentUid()
         if (circuit.official || (circuit.ownerUid != null && circuit.ownerUid != uid)) return false
         val dbUrl = NetSettings(context).dbUrl.ifBlank { "https://laptimer-pit-default-rtdb.europe-west1.firebasedatabase.app" }
-        val key = name.lowercase().replace(Regex("[^a-z0-9]"), "_")
+                val key = name.lowercase().replace(Regex("[^a-z0-9]"), "_")
         Thread {
             try {
-                val token = kotlinx.coroutines.runBlocking { try { com.ejemplo.laptimer.firebase.FirebaseAuthManager.getIdToken() } catch (_: Exception) { null } }
-                val auth = if (!token.isNullOrBlank()) "?auth=$token" else ""
+                val token = kotlinx.coroutines.runBlocking { FirebaseAuthManager.getIdToken() }
+                    ?.takeIf { it.isNotBlank() } ?: throw IllegalStateException("Authentication token unavailable")
+                val auth = "?auth=${java.net.URLEncoder.encode(token, "UTF-8")}"
                 val conn = java.net.URL("${dbUrl.trimEnd('/')}/circuits/$key.json$auth").openConnection() as java.net.HttpURLConnection
                 conn.requestMethod = "GET"; conn.connectTimeout = 5000; conn.readTimeout = 5000
-                val response = if (conn.responseCode in 200..299) conn.inputStream.bufferedReader().use { it.readText() } else ""
+                val responseCode = conn.responseCode
+                val response = if (responseCode in 200..299) conn.inputStream.bufferedReader().use { it.readText() } else ""
                 conn.disconnect()
+                if (responseCode !in 200..299) throw IllegalStateException("Firebase rejected deletion (HTTP $responseCode)")
                 val remote = JSONObject(response)
                 val remoteOwner = remote.optString("ownerUid").takeIf { it.isNotBlank() && it != "null" }
                 if (!remote.optBoolean("official", false) && (remoteOwner == null || remoteOwner == uid)) {
                     val deletion = java.net.URL("${dbUrl.trimEnd('/')}/circuits/$key.json$auth").openConnection() as java.net.HttpURLConnection
                     deletion.requestMethod = "DELETE"; deletion.connectTimeout = 5000; deletion.readTimeout = 5000
-                    deletion.responseCode; deletion.disconnect()
+                    val deleteCode = deletion.responseCode
+                    deletion.disconnect()
+                    if (deleteCode !in 200..299) throw IllegalStateException("Firebase rejected deletion (HTTP $deleteCode)")
+                } else {
+                    throw IllegalStateException("Firebase rejected deletion: circuit is not owned by this account")
                 }
-            } catch (_: Exception) { /* Ignore network failures. */ }
+            } catch (e: Exception) {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    onFailure(e.localizedMessage?.takeIf { it.isNotBlank() } ?: "Cloud deletion failed")
+                }
+            }
         }.start()
         return true
     }

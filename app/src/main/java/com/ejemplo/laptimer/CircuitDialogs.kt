@@ -10,7 +10,9 @@ object CircuitDialogs {
             .setTitle("Delete «${source.name}»")
             .setMessage("This will also delete reference marks and records. Saved session logs will not be affected.")
             .setPositiveButton("Delete") { _, _ ->
-                store.deleteFromFirebase(source.name, true)
+                store.deleteFromFirebase(source.name, true) { message ->
+                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                }
                 onDeleted()
             }.setNegativeButton("Cancel", null).show()
     }

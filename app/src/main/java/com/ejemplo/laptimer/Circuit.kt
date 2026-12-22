@@ -34,7 +34,8 @@ data class Circuit(
     val centerline: List<LatLon> = emptyList(),
     val centerlineAuto: Boolean = false,
     val ownerUid: String? = null,
-    val official: Boolean = false
+    val official: Boolean = false,
+    val coverUrl: String? = null
 ) {
     /** True if paddock area is defined (minimum 3 vertices). */
     val hasPaddock: Boolean get() = paddock.size >= 3

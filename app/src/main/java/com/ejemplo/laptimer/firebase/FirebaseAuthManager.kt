@@ -6,6 +6,8 @@ import com.google.firebase.auth.EmailAuthProvider
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import java.net.HttpURLConnection
+import java.net.URL
 
 /** Handles prior anonymous Firebase Auth and token retrieval for REST calls. */
 object FirebaseAuthManager {
@@ -13,6 +15,27 @@ object FirebaseAuthManager {
     fun currentUid(): String? = FirebaseAuth.getInstance().currentUser?.uid
     fun currentEmail(): String? = FirebaseAuth.getInstance().currentUser?.email
     fun isAnonymous(): Boolean = FirebaseAuth.getInstance().currentUser?.isAnonymous == true
+
+    fun checkIsAdmin(onResult: (Boolean) -> Unit) {
+        val user = FirebaseAuth.getInstance().currentUser
+        if (user == null) { onResult(false); return }
+        Thread {
+            val result = try {
+                val token = kotlinx.coroutines.runBlocking { user.getIdToken(false).await().token }
+                if (token.isNullOrBlank() || FirebaseAuth.getInstance().currentUser?.uid != user.uid) false else {
+                    val dbUrl = "https://laptimer-pit-default-rtdb.europe-west1.firebasedatabase.app"
+                    val connection = URL("${dbUrl.trimEnd('/')}/admins/${user.uid}.json?auth=$token")
+                        .openConnection() as HttpURLConnection
+                    try {
+                        connection.connectTimeout = 5000
+                        connection.readTimeout = 5000
+                        connection.responseCode in 200..299 && connection.inputStream.bufferedReader().use { it.readText().trim() } == "true"
+                    } finally { connection.disconnect() }
+                }
+            } catch (_: Exception) { false }
+            android.os.Handler(android.os.Looper.getMainLooper()).post { onResult(result) }
+        }.start()
+    }
 
     fun signInWithEmail(email: String, pass: String, onResult: (Boolean, String?) -> Unit) {
         FirebaseAuth.getInstance().signInWithEmailAndPassword(email.trim(), pass)
