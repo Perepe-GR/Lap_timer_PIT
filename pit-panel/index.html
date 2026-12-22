@@ -175,6 +175,25 @@
                 </div>
             </div>
 
+            <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg">
+                <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                    <div>
+                        <h3 class="text-base font-bold text-sky-400">Live Circuit Telemetry</h3>
+                        <p class="text-xs text-slate-400 mt-1">Track position and vehicle status</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <select id="liveTrackCircuitSelect" aria-label="Select active circuit" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-50"></select>
+                        <div class="flex flex-wrap gap-3 text-xs font-mono">
+                            <span class="text-emerald-400">● ON TRACK</span>
+                            <span class="text-amber-400">● PIT</span>
+                            <span class="text-slate-400">● NO SIGNAL</span>
+                        </div>
+                        <button id="liveTrackToggle" type="button" class="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded-lg text-xs font-bold">Hide</button>
+                    </div>
+                </div>
+                <div id="liveTrackContent" class="relative w-full h-[360px] bg-slate-900 rounded-lg overflow-hidden border border-slate-700"><canvas id="liveTrackCanvas" class="w-full h-full block"></canvas></div>
+            </div>
+
             <!-- Row 2: Live Timing & Sector Splits Table -->
             <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg">
                 <div class="flex justify-between items-center mb-4">
@@ -647,6 +666,7 @@
         }
 
         function renderLiveTiming(liveData) {
+            if (window.LiveTrackMap) LiveTrackMap.update(liveData, db);
             updateTargetCarSelector(liveData);
             const tbody = document.getElementById('live-timing-tbody');
             if (!tbody) return;
@@ -1073,6 +1093,7 @@
             });
         }
     </script>
+    <script src="live-map.js"></script>
     <script src="circuit-editor.js?v=13"></script>
 </body>
 </html>
