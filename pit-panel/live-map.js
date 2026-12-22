@@ -9,7 +9,7 @@
         if (!value) return null;
         const lat = Number(Array.isArray(value) ? value[0] : value.lat);
         const lon = Number(Array.isArray(value) ? value[1] : (value.lon ?? value.lng));
-        return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+        return Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0) ? { lat, lon } : null;
     };
     const listPoints = values => Array.isArray(values) ? values.map(point).filter(Boolean) : [];
     function circuitGeometry(value) {
@@ -29,16 +29,22 @@
         return { width: rect.width, height: rect.height };
     }
     function project(pointValue, bounds, size) {
-        const cos = Math.cos(bounds.lat * Math.PI / 180);
-        const x = (pointValue.lon - bounds.lon) * cos, y = pointValue.lat - bounds.lat;
+        const radians = Math.PI / 180, cos = Math.cos(bounds.lat * radians), earthRadius = 6371000;
+        const x = (pointValue.lon - bounds.lon) * radians * cos * earthRadius;
+        const y = (pointValue.lat - bounds.lat) * radians * earthRadius;
         return { x: size.width / 2 + x * bounds.scale, y: size.height / 2 - y * bounds.scale };
     }
     function boundsFor(points, size) {
-        const center = { lat: points.reduce((sum, p) => sum + p.lat, 0) / points.length, lon: points.reduce((sum, p) => sum + p.lon, 0) / points.length };
-        const cos = Math.max(0.01, Math.cos(center.lat * Math.PI / 180));
-        const xs = points.map(p => (p.lon - center.lon) * cos), ys = points.map(p => p.lat - center.lat);
-        const spanX = Math.max(...xs) - Math.min(...xs), spanY = Math.max(...ys) - Math.min(...ys);
-        return { ...center, scale: Math.min((size.width - 90) / Math.max(spanX, 0.00001), (size.height - 90) / Math.max(spanY, 0.00001)) };
+        const lat0 = points.reduce((sum, p) => sum + p.lat, 0) / points.length;
+        const cos = Math.max(0.01, Math.cos(lat0 * Math.PI / 180));
+        const radians = Math.PI / 180, earthRadius = 6371000;
+        const projected = points.map(p => ({ x: p.lon * radians * cos * earthRadius, y: p.lat * radians * earthRadius }));
+        const minX = Math.min(...projected.map(p => p.x)), maxX = Math.max(...projected.map(p => p.x));
+        const minY = Math.min(...projected.map(p => p.y)), maxY = Math.max(...projected.map(p => p.y));
+        const spanX = maxX - minX, spanY = maxY - minY, pad = 28;
+        const scaleX = spanX ? (size.width - pad * 2) / spanX : Infinity;
+        const scaleY = spanY ? (size.height - pad * 2) / spanY : Infinity;
+        return { lat: (minY + maxY) / (2 * radians * earthRadius), lon: (minX + maxX) / (2 * cos * radians * earthRadius), scale: Math.min(scaleX, scaleY) };
     }
     function gate(pointValue, label, color, bounds, size) {
         if (!pointValue) return;
@@ -50,16 +56,14 @@
         state.frame = 0;
         const size = resize();
         ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, size.width, size.height);
-        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
-        for (let x = 0; x < size.width; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, size.height); ctx.stroke(); }
-        for (let y = 0; y < size.height; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size.width, y); ctx.stroke(); }
         const geo = state.circuit;
         if (!geo || geo.path.length < 2) { ctx.fillStyle = '#94a3b8'; ctx.font = '13px monospace'; ctx.fillText('Select a circuit with track geometry', 16, 28); return; }
-        const bounds = boundsFor(geo.path.concat(geo.sectors, [geo.finish, geo.pitIn, geo.pitOut].filter(Boolean)), size);
+        const activePoints = geo.path.concat(geo.sectors, [geo.finish, geo.pitIn, geo.pitOut].filter(Boolean));
+        if (!activePoints.length) return;
+        const bounds = boundsFor(activePoints, size);
         const path = geo.path.map(p => project(p, bounds, size));
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 22;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3;
         ctx.beginPath(); path.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
-        ctx.strokeStyle = '#475569'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]);
         const a = path[0], b = path[1], angle = Math.atan2(b.y - a.y, b.x - a.x);
         ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.moveTo(a.x + Math.cos(angle) * 13, a.y + Math.sin(angle) * 13); ctx.lineTo(a.x - Math.cos(angle) * 8 + Math.sin(angle) * 7, a.y - Math.sin(angle) * 8 - Math.cos(angle) * 7); ctx.lineTo(a.x - Math.cos(angle) * 8 - Math.sin(angle) * 7, a.y - Math.sin(angle) * 8 + Math.cos(angle) * 7); ctx.fill();
         gate(geo.finish, 'FINISH', colors.green, bounds, size);
@@ -94,7 +98,7 @@
         return normalized;
     }
     function bindCircuit(db, slug) {
-        if (slug === state.slug) return;
+        if (slug === state.slug) { draw(); return; }
         if (state.ref) state.ref.off('value', state.listener);
         state.slug = slug; state.circuit = null; state.ref = null;
         if (slug) {
