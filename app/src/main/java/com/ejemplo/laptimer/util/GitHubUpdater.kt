@@ -3,15 +3,21 @@ package com.ejemplo.laptimer.util
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.app.Activity
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.lifecycleScope
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import com.ejemplo.laptimer.BuildConfig
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.launch
 
 data class UpdateInfo(
     val versionName: String,
@@ -21,10 +27,43 @@ data class UpdateInfo(
 
 class GitHubUpdater(
     private val context: Context? = null,
-    private val githubRepo: String = "marta/laptimer"
+    private val githubRepo: String = "Perepe-GR/Lap_timer_PIT"
 ) {
 
-    suspend fun checkForUpdate(currentVersion: String): UpdateInfo? = withContext(Dispatchers.IO) {
+    suspend fun checkManual(activity: Activity) {
+        val latest = checkLatestRelease()
+        if (activity.isFinishing) return
+        if (latest == null) {
+            Toast.makeText(activity, "Could not check updates: check internet connection", Toast.LENGTH_LONG).show()
+            return
+        }
+        val hasUpdate = isNewerVersion(BuildConfig.VERSION_NAME, latest.versionName)
+        if (!hasUpdate) {
+            Toast.makeText(activity, "App is up to date (v${BuildConfig.VERSION_NAME})", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(activity)
+            .setTitle("Update available")
+            .setMessage("Current version: v${BuildConfig.VERSION_NAME}\nLatest version: ${latest.versionName}\n\n${latest.releaseNotes}")
+            .setNegativeButton("CLOSE", null)
+            .setPositiveButton("UPDATE") { _, _ ->
+                activity.lifecycleScope.launch {
+                    downloadAndInstall(latest.downloadUrl, {}, { error ->
+                        activity.runOnUiThread {
+                            Toast.makeText(activity, "Update error: $error", Toast.LENGTH_LONG).show()
+                        }
+                    })
+                }
+            }
+            .show()
+    }
+
+    suspend fun checkForUpdate(currentVersion: String): UpdateInfo? {
+        val latest = checkLatestRelease() ?: return null
+        return latest.takeIf { isNewerVersion(currentVersion, it.versionName) }
+    }
+
+    suspend fun checkLatestRelease(): UpdateInfo? = withContext(Dispatchers.IO) {
         try {
             val url = URL("https://api.github.com/repos/$githubRepo/releases/latest")
             val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -53,13 +92,11 @@ class GitHubUpdater(
                 }
 
                 if (tagName.isNotEmpty() && apkUrl != null) {
-                    if (isNewerVersion(currentVersion, tagName)) {
-                        return@withContext UpdateInfo(
-                            versionName = tagName,
-                            downloadUrl = apkUrl,
-                            releaseNotes = body
-                        )
-                    }
+                    return@withContext UpdateInfo(
+                        versionName = tagName,
+                        downloadUrl = apkUrl,
+                        releaseNotes = body
+                    )
                 }
             }
         } catch (e: Exception) {

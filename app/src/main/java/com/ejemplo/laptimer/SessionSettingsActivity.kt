@@ -112,6 +112,8 @@ class SessionSettingsActivity : PageActivity() {
             button("RESTORE BACKUP") { restoreLauncher.launch(arrayOf("*/*")) }
         )
 
+        addAppUpdateSection()
+
         addFooter(
             button("CANCEL") { finish() },
             button("SAVE SETTINGS", true) {
