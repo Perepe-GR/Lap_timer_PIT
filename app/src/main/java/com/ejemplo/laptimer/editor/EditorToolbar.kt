@@ -4,17 +4,13 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.lifecycle.lifecycleScope
-import com.ejemplo.laptimer.engine.OsmCenterlineFetcher
-import com.google.android.material.floatingactionbutton.FloatingActionButton
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.ejemplo.laptimer.ThemeManager
 
 class EditorToolbar(
     private val activity: MapEditorActivity,
@@ -23,122 +19,101 @@ class EditorToolbar(
     private val gestureHandler: EditorGestureHandler,
     private val hint: TextView
 ) {
+    private var panel: LinearLayout? = null
+    private val modeButtons = mutableMapOf<EditorMode, TextView>()
+    private val contextual = mutableMapOf<String, TextView>()
+    private lateinit var pitButton: TextView
+    private lateinit var mapButton: TextView
+    private val density get() = activity.resources.displayMetrics.density
+    private val theme get() = ThemeManager.getTheme(activity)
+
     fun setupUI() {
-        val density = activity.resources.displayMetrics.density
-
-        val scroll = HorizontalScrollView(activity)
-        scroll.isHorizontalScrollBarEnabled = false
-        scroll.setBackgroundColor(0xCC0B0D10.toInt())
-        scroll.setPadding((4 * density).toInt(), (6 * density).toInt(), (4 * density).toInt(), (6 * density).toInt())
-
-        val container = LinearLayout(activity)
-        container.orientation = LinearLayout.HORIZONTAL
-        container.gravity = Gravity.CENTER_VERTICAL
-        scroll.addView(container, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        fun addButton(text: String, accent: Boolean = false, action: () -> Unit) {
-            val b = TextView(activity)
-            b.text = text
-            b.textSize = 12f
-            b.typeface = Typeface.DEFAULT_BOLD
-            b.setTextColor(if (accent) Color.parseColor("#0B0D10") else Color.WHITE)
-            val bg = GradientDrawable().apply {
-                setColor(if (accent) Color.parseColor("#C6F432") else Color.parseColor("#1E252D"))
-                cornerRadius = 6f * density
+        panel = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+            setBackgroundColor(0xCC0B0D10.toInt())
+        }
+        val tools = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
+        listOf("FINISH" to EditorMode.FINISH_POS, "SECTOR" to EditorMode.SECTOR_POS,
+            "CENTERLINE" to EditorMode.CENTERLINE, "PADDOCK" to EditorMode.PADDOCK_ADD).forEach { (label, mode) ->
+            modeButtons[mode] = tools.button(label) { selectMode(mode) }
+        }
+        pitButton = tools.button("PIT IN / OUT") {
+            viewModel.mode = if (viewModel.pitIn == null || viewModel.pitOut != null) EditorMode.PITIN_POS else EditorMode.PITOUT_POS
+            activity.updateHint(); refresh()
+        }
+        mapButton = tools.button("") { activity.toggleMapSource(); refresh() }
+        val actions = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
+        contextual["- WIDTH"] = actions.button("- WIDTH") { gestureHandler.adjustWidth(-0.5) }
+        contextual["+ WIDTH"] = actions.button("+ WIDTH") { gestureHandler.adjustWidth(0.5) }
+        contextual["FLIP DIR"] = actions.button("FLIP DIR") { gestureHandler.flipDirection() }
+        contextual["CLEAR LINE"] = actions.button("CLEAR LINE") { viewModel.clearCenterline(); activity.redraw(); activity.updateHint() }
+        contextual["CLOSE POLY"] = actions.button("CLOSE POLY") {
+            if (viewModel.paddock.size >= 3) viewModel.mode = EditorMode.IDLE else activity.toast("Add at least three paddock points")
+            activity.redraw(); activity.updateHint(); refresh()
+        }
+        contextual["UNDO"] = actions.button("UNDO") {
+            when (viewModel.mode) {
+                EditorMode.PADDOCK_ADD -> viewModel.undoPaddock()
+                EditorMode.CENTERLINE -> viewModel.undoCenterline()
+                else -> viewModel.undoGate()
             }
-            b.background = bg
-            b.gravity = Gravity.CENTER
-            b.isClickable = true
-            b.isFocusable = true
-            val padH = (10 * density).toInt()
-            val padV = (6 * density).toInt()
-            b.setPadding(padH, padV, padH, padV)
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.setMargins((3 * density).toInt(), 0, (3 * density).toInt(), 0)
-            b.layoutParams = lp
-            b.setOnClickListener { action() }
-            container.addView(b)
+            activity.redraw(); activity.updateHint(); refresh()
         }
-
-        addButton("+ FINISH") { viewModel.mode = EditorMode.FINISH_POS; activity.updateHint() }
-        addButton("+ SECTOR") {
-            if (viewModel.points.isEmpty()) activity.toast("Place FINISH first")
-            else { viewModel.mode = EditorMode.SECTOR_POS; activity.updateHint() }
-        }
-        addButton("+ PIT IN") { viewModel.mode = EditorMode.PITIN_POS; activity.updateHint() }
-        addButton("+ PIT OUT") { viewModel.mode = EditorMode.PITOUT_POS; activity.updateHint() }
-        addButton("HEADING") {
-            if (viewModel.getSel() == null) activity.toast("Select a line on the map first")
-            else { viewModel.mode = EditorMode.SET_DIR; activity.updateHint() }
-        }
-        addButton("WIDTH") { gestureHandler.askWidth() }
-        addButton("DELETE") {
-            if (!viewModel.deleteSelected()) activity.toast("Select a line on the map first")
-            else { activity.redraw(); activity.updateHint() }
-        }
-
-        addButton("+ PADDOCK") { viewModel.mode = EditorMode.PADDOCK_ADD; activity.updateHint() }
-        addButton("DONE") { viewModel.mode = EditorMode.IDLE; activity.redraw(); activity.updateHint() }
-        addButton("UNDO") { viewModel.undoPaddock(); activity.redraw(); activity.updateHint() }
-        addButton("CLEAR PADDOCK") { viewModel.clearPaddock(); activity.redraw(); activity.updateHint() }
-
-        addButton("OSM TRACK") {
-            val refPoint = viewModel.points.firstOrNull()
-            val lat = refPoint?.lat ?: if (!viewModel.gpsLat.isNaN()) viewModel.gpsLat else Double.NaN
-            val lon = refPoint?.lon ?: if (!viewModel.gpsLon.isNaN()) viewModel.gpsLon else Double.NaN
-            if (lat.isNaN() || lon.isNaN()) {
-                activity.toast("Place FINISH line or wait for GPS first")
-            } else {
-                activity.toast("Fetching track from OpenStreetMap...")
-                activity.lifecycleScope.launch(Dispatchers.IO) {
-                    val cl = OsmCenterlineFetcher.fetch(lat, lon)
-                    withContext(Dispatchers.Main) {
-                        if (cl != null && cl.size >= 3) {
-                            viewModel.centerline.clear()
-                            viewModel.centerline.addAll(cl)
-                            activity.toast("Loaded ${cl.size} centerline points from OSM!")
-                            activity.redraw()
-                        } else {
-                            activity.toast("No raceway found on OSM near location")
-                        }
-                    }
-                }
-            }
-        }
-        addButton("CLEAR TRACK") {
-            if (viewModel.centerline.isEmpty()) activity.toast("No centerline defined")
-            else { viewModel.centerline.clear(); activity.redraw(); activity.toast("Centerline cleared") }
-        }
-
-        addButton("SEARCH") {
-            activity.showSearchDialog()
-        }
-        addButton("MY POSITION") {
-            if (viewModel.gpsLat.isNaN()) activity.toast("No GPS position available yet")
-            else activity.map.controller.animateTo(org.osmdroid.util.GeoPoint(viewModel.gpsLat, viewModel.gpsLon))
-        }
-        addButton("SAVE", true) { activity.save() }
-        addButton("EXIT") { activity.finish() }
-
-        val fabMapToggle = FloatingActionButton(activity).apply {
-            size = FloatingActionButton.SIZE_MINI
-            setImageResource(android.R.drawable.ic_menu_mapmode)
-            contentDescription = "Toggle Map Layer"
-            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#1E252D"))
-            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-            elevation = 4f * density
-        }
-
-        val fabParams = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.END or Gravity.BOTTOM
-        )
-        val marginPx = (14 * density).toInt()
-        val bottomMarginPx = (52 * density).toInt()
-        fabParams.setMargins(0, 0, marginPx, bottomMarginPx)
-
-        root.addView(fabMapToggle, fabParams)
-        root.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        contextual["SAVE"] = actions.button("SAVE", primary = true) { activity.save() }
+        panel!!.addView(row(tools)); panel!!.addView(row(actions))
+        root.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        refresh()
     }
+
+    fun refresh() {
+        val selected = viewModel.getSel() != null
+        modeButtons.forEach { (mode, view) -> style(view, viewModel.mode == mode) }
+        style(pitButton, viewModel.mode == EditorMode.PITIN_POS || viewModel.mode == EditorMode.PITOUT_POS)
+        mapButton.text = "${if (activity.isSatellite()) "SAT" else "MAP"} / ${if (activity.isSatellite()) "MAP" else "SAT"}"
+        contextual.forEach { (label, view) ->
+            view.visibility = when (label) {
+                "- WIDTH", "+ WIDTH", "FLIP DIR" -> if (selected) View.VISIBLE else View.GONE
+                "CLEAR LINE" -> if (!selected && viewModel.mode == EditorMode.CENTERLINE) View.VISIBLE else View.GONE
+                "CLOSE POLY" -> if (!selected && viewModel.mode == EditorMode.PADDOCK_ADD) View.VISIBLE else View.GONE
+                else -> View.VISIBLE
+            }
+        }
+    }
+
+    private fun selectMode(mode: EditorMode) {
+        if (mode == EditorMode.SECTOR_POS && viewModel.points.isEmpty()) activity.toast("Place FINISH first")
+        else { viewModel.mode = mode; activity.updateHint() }
+        refresh()
+    }
+
+    private fun row(items: LinearLayout) = HorizontalScrollView(activity).apply {
+        isHorizontalScrollBarEnabled = false
+        addView(items, FrameLayout.LayoutParams(-2, -2))
+    }
+
+    private fun LinearLayout.button(label: String, primary: Boolean = false, action: () -> Unit): TextView {
+        val view = TextView(activity).apply {
+            text = label; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            setPadding(dp(10), dp(7), dp(10), dp(7)); isClickable = true; isFocusable = true
+            setOnClickListener { action() }
+        }
+        addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            setMargins(dp(3), dp(2), dp(3), dp(2))
+        })
+        if (primary) view.tag = "primary"
+        style(view, false)
+        return view
+    }
+
+    private fun style(view: TextView, active: Boolean) {
+        val primary = view.tag == "primary"
+        view.setTextColor(if (primary || active) Color.BLACK else theme.text)
+        view.background = GradientDrawable().apply {
+            setColor(if (primary || active) theme.accent else theme.cardBg)
+            cornerRadius = dp(12).toFloat()
+        }
+    }
+
+    private fun dp(value: Int) = (value * density).toInt()
 }

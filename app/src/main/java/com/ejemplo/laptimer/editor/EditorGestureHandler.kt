@@ -60,6 +60,10 @@ class EditorGestureHandler(
                 viewModel.mode = EditorMode.IDLE
             }
             EditorMode.PADDOCK_ADD -> viewModel.paddock.add(com.ejemplo.laptimer.LatLon(p.latitude, p.longitude))
+            EditorMode.CENTERLINE -> {
+                viewModel.centerline.add(com.ejemplo.laptimer.LatLon(p.latitude, p.longitude))
+                viewModel.centerlineAuto = false
+            }
             EditorMode.IDLE -> viewModel.selected = MapEditorViewModel.SEL_NONE
         }
         onRedraw()
@@ -67,6 +71,21 @@ class EditorGestureHandler(
     }
 
     fun askWidth() = dialogs.askWidth()
+
+    fun adjustWidth(delta: Double) {
+        val gate = viewModel.getSel() ?: return
+        val width = (gate.leftM + delta).coerceIn(MapEditorViewModel.MIN_WIDTH_M, MapEditorViewModel.MAX_WIDTH_M)
+        viewModel.setSel(gate.copy(leftM = width, rightM = width))
+        onRedraw()
+        onUpdateHint()
+    }
+
+    fun flipDirection() {
+        val gate = viewModel.getSel() ?: return
+        viewModel.setSel(gate.copy(headingDeg = (gate.headingDeg + 180.0) % 360.0))
+        onRedraw()
+        onUpdateHint()
+    }
 
     fun drawGate(
         g: GatePoint,

@@ -13,7 +13,7 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Overlay
-import org.osmdroid.views.overlay.Polygon
+import org.osmdroid.tileprovider.tilesource.ITileSource
 import com.ejemplo.laptimer.CircuitStore
 import java.util.Locale
 
@@ -27,6 +27,8 @@ class MapEditorActivity : AppCompatActivity() {
     private val dynamic = ArrayList<Overlay>()
     private val density get() = resources.displayMetrics.density
     private lateinit var setup: MapEditorSetup
+    private lateinit var overlayRenderer: EditorOverlayRenderer
+    private lateinit var editorToolbar: EditorToolbar
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = CircuitStore(this)
@@ -43,7 +45,9 @@ class MapEditorActivity : AppCompatActivity() {
             this, map, viewModel, dynamic, density,
             { redraw() }, { updateHint() }, { msg -> toast(msg) }
         )
-        EditorToolbar(this, root, viewModel, gestureHandler, hint).setupUI()
+        overlayRenderer = EditorOverlayRenderer(map, dynamic, density, viewModel) { redraw() }
+        editorToolbar = EditorToolbar(this, root, viewModel, gestureHandler, hint)
+        editorToolbar.setupUI()
         setContentView(root)
         map.overlays.add(MapEventsOverlay(object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(p: GeoPoint): Boolean { gestureHandler.onTap(p); return true }
@@ -54,6 +58,8 @@ class MapEditorActivity : AppCompatActivity() {
     override fun onResume() { super.onResume(); map.onResume() }
     override fun onPause() { map.onPause(); super.onPause() }
     internal fun toast(msg: String) { /* disabled per UI contract */ }
+    internal fun isSatellite(): Boolean =
+        SatelliteTileProvider.isSatellite(map.tileProvider.tileSource as? ITileSource)
     fun showSearchDialog() {
         val input = android.widget.EditText(this).apply {
             hint = "Search circuit or city (e.g. Montmelo, Jerez, Spa)"
@@ -104,78 +110,45 @@ class MapEditorActivity : AppCompatActivity() {
             EditorMode.IDLE -> {
                 val g = viewModel.getSel()
                 if (g != null) String.format(Locale.US, "Â«%sÂ» Â· %s Â· left %.0f m Â· right %.0f m", viewModel.name, viewModel.selName(), g.leftM, g.rightM)
-                else "Â«${viewModel.name}Â» Â· Tap + FINISH, + SECTOR, + PIT IN / PIT OUT, or + PADDOCK."
+                else "${viewModel.name} · Select a tool, then follow the map instructions."
             }
-            EditorMode.FINISH_POS -> "Tap map to place the FINISH line."
-            EditorMode.SECTOR_POS -> "Tap map to place sector line."
-            EditorMode.PITIN_POS -> "Tap map to place PIT IN line."
-            EditorMode.PITOUT_POS -> "Tap map to place PIT OUT line."
-            EditorMode.PADDOCK_ADD -> "PADDOCK: tap map to place vertices (${viewModel.paddock.size} added)."
-            else -> "Now tap a point in driving direction."
+            EditorMode.FINISH_POS -> "Tap map to place FINISH line"
+            EditorMode.SECTOR_POS -> "Tap map to place SECTOR line"
+            EditorMode.PITIN_POS -> "Tap map to place PIT IN line"
+            EditorMode.PITOUT_POS -> "Tap map to place PIT OUT line"
+            EditorMode.FINISH_DIR, EditorMode.SECTOR_DIR,
+            EditorMode.PITIN_DIR, EditorMode.PITOUT_DIR -> "Tap ahead in driving direction to set line heading"
+            EditorMode.PADDOCK_ADD -> "PADDOCK: tap map to add polygon corners (${viewModel.paddock.size} added)"
+            EditorMode.CENTERLINE -> "CENTERLINE: tap to add track points; drag markers to adjust"
+            EditorMode.SET_DIR -> "Tap ahead to set the selected gate direction"
+            else -> "Select a track tool or tap a gate to edit it"
         }
     }
+
     internal fun redraw() {
-        map.overlays.removeAll(dynamic); dynamic.clear()
-        for (i in viewModel.points.indices) {
-            val idx = i
-            gestureHandler.drawGate(
-                viewModel.points[idx], if (idx == 0) "M" else idx.toString(),
-                if (idx == 0) MapEditorViewModel.COL_FINISH else MapEditorViewModel.COL_SECTOR, idx,
-                { lat, lon -> if (idx in viewModel.points.indices) viewModel.points[idx] = viewModel.points[idx].copy(lat = lat, lon = lon) },
-                { l, r -> if (idx in viewModel.points.indices) viewModel.points[idx] = viewModel.points[idx].copy(leftM = l, rightM = r) }
-            )
-        }
-        viewModel.pitIn?.let { g ->
-            gestureHandler.drawGate(g, "E", MapEditorViewModel.COL_PIT, MapEditorViewModel.SEL_PIT_IN,
-                { lat, lon -> viewModel.pitIn = viewModel.pitIn?.copy(lat = lat, lon = lon) },
-                { l, r -> viewModel.pitIn = viewModel.pitIn?.copy(leftM = l, rightM = r) }
-            )
-        }
-        viewModel.pitOut?.let { g ->
-            gestureHandler.drawGate(g, "S", MapEditorViewModel.COL_PIT, MapEditorViewModel.SEL_PIT_OUT,
-                { lat, lon -> viewModel.pitOut = viewModel.pitOut?.copy(lat = lat, lon = lon) },
-                { l, r -> viewModel.pitOut = viewModel.pitOut?.copy(leftM = l, rightM = r) }
-            )
-        }
-        if (viewModel.paddock.size >= 2) {
-            val poly = Polygon(map).apply {
-                points = viewModel.paddock.map { GeoPoint(it.lat, it.lon) }
-                fillPaint.color = 0x33E879F9
-                outlinePaint.color = MapEditorViewModel.COL_PADDOCK
-                outlinePaint.strokeWidth = 3f * density
-            }
-            dynamic.add(poly); map.overlays.add(poly)
-        }
-        for (i in viewModel.paddock.indices) {
-            val idx = i; val m = Marker(map)
-            m.position = GeoPoint(viewModel.paddock[idx].lat, viewModel.paddock[idx].lon)
-            m.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER); m.isDraggable = true
-            m.setOnMarkerDragListener(object : Marker.OnMarkerDragListener {
-                override fun onMarkerDrag(marker: Marker?) {}
-                override fun onMarkerDragStart(marker: Marker?) {}
-                override fun onMarkerDragEnd(marker: Marker?) {
-                    val mp = marker?.position ?: return
-                    if (idx in viewModel.paddock.indices) viewModel.paddock[idx] = com.ejemplo.laptimer.LatLon(mp.latitude, mp.longitude)
-                    map.post { redraw() }
-                }
-            })
-            dynamic.add(m); map.overlays.add(m)
-        }
-        if (viewModel.centerline.size >= 2) {
-            val pl = org.osmdroid.views.overlay.Polyline(map).apply {
-                setPoints(viewModel.centerline.map { GeoPoint(it.lat, it.lon) })
-                outlinePaint.color = MapEditorViewModel.COL_CENTERLINE
-                outlinePaint.strokeWidth = 3f * density
-            }
-            dynamic.add(pl); map.overlays.add(pl)
-        }
+        map.overlays.removeAll(dynamic)
+        dynamic.clear()
+        overlayRenderer.drawGates()
+        overlayRenderer.drawPaddock(viewModel.paddock)
+        overlayRenderer.drawCenterline(viewModel.centerline)
+        overlayRenderer.drawPaddockMarkers()
         map.invalidate()
+        if (::editorToolbar.isInitialized) editorToolbar.refresh()
     }
     internal fun save() {
         if (viewModel.points.isEmpty()) { toast("Place at least the FINISH line"); return }
+        if (viewModel.centerline.size >= 3) viewModel.centerlineAuto = false
         if ((viewModel.pitIn == null) != (viewModel.pitOut == null)) { toast("PIT lane requires both PIT IN and PIT OUT lines"); return }
         if (viewModel.paddock.size in 1..2) { toast("PADDOCK area requires at least 3 points"); return }
-        val success = TrackSaver.saveCircuit(this, store, viewModel.name, viewModel.points, viewModel.pitIn, viewModel.pitOut, viewModel.paddock, viewModel.centerline)
+        val success = TrackSaver.saveCircuit(
+            this, store, viewModel.name, viewModel.points, viewModel.pitIn, viewModel.pitOut,
+            viewModel.paddock, viewModel.centerline, viewModel.centerlineAuto,
+            viewModel.official, viewModel.ownerUid
+        )
         if (success) { toast("Circuit saved successfully"); finish() } else { toast("Error saving circuit") }
+    }
+
+    internal fun toggleMapSource() {
+        map.setTileSource(SatelliteTileProvider.toggle(map.tileProvider.tileSource as? ITileSource))
     }
 }

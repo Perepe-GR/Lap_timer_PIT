@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.osmdroid.util.GeoPoint
 
 enum class EditorMode {
-    IDLE, FINISH_POS, FINISH_DIR, SECTOR_POS, SECTOR_DIR, PITIN_POS, PITIN_DIR, PITOUT_POS, PITOUT_DIR, SET_DIR, PADDOCK_ADD
+    IDLE, FINISH_POS, FINISH_DIR, SECTOR_POS, SECTOR_DIR, PITIN_POS, PITIN_DIR, PITOUT_POS, PITOUT_DIR, SET_DIR, PADDOCK_ADD, CENTERLINE
 }
 
 class MapEditorViewModel {
@@ -35,6 +35,9 @@ class MapEditorViewModel {
     var mode = EditorMode.IDLE
     var gpsLat = Double.NaN
     var gpsLon = Double.NaN
+    var centerlineAuto = false
+    var official = false
+    var ownerUid: String? = null
 
     private val _referenceTrace = MutableStateFlow<List<GeoPoint>>(emptyList())
     val referenceTrace: StateFlow<List<GeoPoint>> = _referenceTrace.asStateFlow()
@@ -81,8 +84,28 @@ class MapEditorViewModel {
         if (paddock.isNotEmpty()) paddock.removeAt(paddock.size - 1)
     }
 
+    fun undoGate() {
+        when {
+            selected == SEL_PIT_IN -> pitIn = null
+            selected == SEL_PIT_OUT -> pitOut = null
+            selected > 0 && selected < points.size -> points.removeAt(selected)
+            selected == 0 && points.isNotEmpty() -> points.removeAt(0)
+            else -> return
+        }
+        selected = SEL_NONE
+    }
+
     fun clearPaddock() {
         paddock.clear()
+        mode = EditorMode.IDLE
+    }
+
+    fun undoCenterline() {
+        if (centerline.isNotEmpty()) centerline.removeAt(centerline.lastIndex)
+    }
+
+    fun clearCenterline() {
+        centerline.clear()
         mode = EditorMode.IDLE
     }
 }

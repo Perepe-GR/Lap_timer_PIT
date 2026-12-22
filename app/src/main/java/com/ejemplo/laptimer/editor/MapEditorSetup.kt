@@ -11,6 +11,7 @@ import org.osmdroid.config.Configuration
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import com.ejemplo.laptimer.CircuitStore
+import com.ejemplo.laptimer.firebase.FirebaseAuthManager
 import java.io.File
 
 internal class MapEditorSetup(private val activity: MapEditorActivity) {
@@ -25,6 +26,8 @@ internal class MapEditorSetup(private val activity: MapEditorActivity) {
             name = activity.intent.getStringExtra("name") ?: "Circuit"
             gpsLat = activity.intent.getDoubleExtra("lat", Double.NaN)
             gpsLon = activity.intent.getDoubleExtra("lon", Double.NaN)
+            official = false
+            ownerUid = FirebaseAuthManager.currentUid()
         }
         if (!activity.intent.getBooleanExtra("new", false)) {
             store.list().firstOrNull { it.name == viewModel.name }?.let { circuit ->
@@ -34,13 +37,16 @@ internal class MapEditorSetup(private val activity: MapEditorActivity) {
                 viewModel.pitOut = circuit.pitOut
                 viewModel.paddock.addAll(circuit.paddock)
                 viewModel.centerline.addAll(circuit.centerline)
+                viewModel.centerlineAuto = circuit.centerlineAuto
+                viewModel.official = circuit.official
+                viewModel.ownerUid = circuit.ownerUid
             }
         }
         return viewModel
     }
 
     fun createMap(root: FrameLayout): MapView = MapView(activity).apply {
-        setTileSource(MapboxTileSourceHelper.getSatelliteSource())
+        setTileSource(SatelliteTileProvider.getSatelliteSource())
         setMultiTouchControls(true)
         maxZoomLevel = 22.0
         root.addView(this, FrameLayout.LayoutParams(
