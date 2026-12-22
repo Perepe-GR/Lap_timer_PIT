@@ -10,10 +10,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import com.hoho.android.usbserial.driver.CdcAcmSerialDriver
-import com.hoho.android.usbserial.driver.FtdiSerialDriver
-import com.hoho.android.usbserial.driver.ProlificSerialDriver
-import com.hoho.android.usbserial.driver.ProbeTable
 import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
@@ -37,6 +33,9 @@ class UsbSerialManager(
     private var ioManager: SerialInputOutputManager? = null
 
     private val watchdogHandler = Handler(Looper.getMainLooper())
+    private val reconnectRunnable = Runnable {
+        if (watchdogStarted) openPort()
+    }
     private var lastDataReceivedMs = System.currentTimeMillis()
     private var watchdogStarted = false
 
@@ -47,7 +46,8 @@ class UsbSerialManager(
                 if (idleMs > 4000L) {
                     Log.w(TAG, "Watchdog: No NMEA data for ${idleMs}ms. Recovering...")
                     onStatus("Reconnecting USB GPS...")
-                    try { openPort() } catch (e: Exception) { Log.e(TAG, "Watchdog failed: ${e.message}") }
+                    disconnect()
+                    scheduleReconnect()
                     lastDataReceivedMs = System.currentTimeMillis()
                 }
             } else {
@@ -75,22 +75,24 @@ class UsbSerialManager(
                     if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) openPort()
                     else onStatus("USB permission denied")
                 }
-                UsbManager.ACTION_USB_DEVICE_ATTACHED -> openPort()
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> scheduleReconnect()
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> { onStatus("USB Disconnected"); disconnect() }
             }
         }
     }
 
     fun findDriver(): UsbSerialDriver? {
-        val deviceList = usbManager.deviceList
-        if (deviceList.isEmpty()) {
-            Log.w(TAG, "findDriver: No USB devices connected.")
-        }
         val defaultDriver = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager).firstOrNull()
         if (defaultDriver != null) return defaultDriver
 
-        val customTable = UsbSerialConfig.createProbeTable()
-        return UsbSerialProber(customTable).findAllDrivers(usbManager).firstOrNull()
+        return UsbSerialConfig.buildProber().findAllDrivers(usbManager).firstOrNull()
+    }
+
+    private fun scheduleReconnect() {
+        if (watchdogStarted) {
+            watchdogHandler.removeCallbacks(reconnectRunnable)
+            watchdogHandler.postDelayed(reconnectRunnable, UsbSerialConfig.RECONNECT_DELAY_MS)
+        }
     }
 
     fun connect(): Boolean {
@@ -109,6 +111,7 @@ class UsbSerialManager(
     }
 
     fun openPort() {
+        watchdogHandler.removeCallbacks(reconnectRunnable)
         if (!watchdogStarted) {
             watchdogStarted = true
             watchdogHandler.postDelayed(watchdog, 3000L)
@@ -161,13 +164,14 @@ class UsbSerialManager(
     }
 
     fun disconnect() {
-        ioManager?.stop()
+        ioManager?.let { manager -> manager.listener = null; runCatching { manager.stop() } }
         ioManager = null
         runCatching { port?.close() }
         port = null
     }
 
     fun shutdown() {
+        watchdogHandler.removeCallbacks(reconnectRunnable)
         watchdogHandler.removeCallbacks(watchdog)
         watchdogStarted = false
         disconnect()
@@ -186,5 +190,6 @@ class UsbSerialManager(
         Log.e(TAG, "onRunError: SerialInputOutputManager run error: ${e.message}", e)
         onStatus("USB Reconnecting...")
         disconnect()
+        scheduleReconnect()
     }
 }

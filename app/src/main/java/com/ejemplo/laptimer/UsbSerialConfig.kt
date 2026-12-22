@@ -4,10 +4,13 @@ import com.hoho.android.usbserial.driver.CdcAcmSerialDriver
 import com.hoho.android.usbserial.driver.FtdiSerialDriver
 import com.hoho.android.usbserial.driver.ProlificSerialDriver
 import com.hoho.android.usbserial.driver.ProbeTable
+import com.hoho.android.usbserial.driver.UsbSerialProber
 
 object UsbSerialConfig {
     const val ACTION_USB_PERMISSION = "com.ejemplo.laptimer.USB_PERMISSION"
     const val BAUD_RATE = 115200
+    const val RECONNECT_DELAY_MS = 1000L
+    const val SIGNAL_TIMEOUT_MS = 1500L
 
     // USB Vendor IDs and Product IDs
     val USB_VID_PID = mapOf(
@@ -29,4 +32,6 @@ object UsbSerialConfig {
             }
         }
     }
+
+    fun buildProber(): UsbSerialProber = UsbSerialProber(createProbeTable())
 }
