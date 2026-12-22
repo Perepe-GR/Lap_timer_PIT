@@ -6,9 +6,10 @@ import android.net.Uri
 import android.app.Activity
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.lifecycle.lifecycleScope
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -47,7 +48,7 @@ class GitHubUpdater(
             .setMessage("Current version: v${BuildConfig.VERSION_NAME}\nLatest version: ${latest.versionName}\n\n${latest.releaseNotes}")
             .setNegativeButton("CLOSE", null)
             .setPositiveButton("UPDATE") { _, _ ->
-                activity.lifecycleScope.launch {
+                CoroutineScope(Dispatchers.Main + SupervisorJob()).launch {
                     downloadAndInstall(latest.downloadUrl, {}, { error ->
                         activity.runOnUiThread {
                             Toast.makeText(activity, "Update error: $error", Toast.LENGTH_LONG).show()
