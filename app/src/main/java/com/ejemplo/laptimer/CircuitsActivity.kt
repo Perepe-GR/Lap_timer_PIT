@@ -32,7 +32,13 @@ class CircuitsActivity : PageActivity() {
 
     override fun onResume() {
         super.onResume()
-        cloudSync.sync { updatedCount -> if (updatedCount > 0) rebuild() }
+        refreshCircuits()
+    }
+
+    private fun refreshCircuits() {
+        FirebaseAuthManager.currentUid()
+        rebuild()
+        cloudSync.sync { updatedCount -> if (updatedCount > 0) runOnUiThread { rebuild() } }
     }
 
     override fun build() {
@@ -42,10 +48,7 @@ class CircuitsActivity : PageActivity() {
         account.setTextColor(colLime)
         account.setPadding(dp(12), dp(8), dp(12), dp(8))
         account.setOnClickListener {
-            AccountAuthDialog.show(this) {
-                rebuild()
-                cloudSync.sync { if (it > 0) rebuild() }
-            }
+            AccountAuthDialog.show(this) { refreshCircuits() }
         }
         content.addView(account)
         val active = store.loadActive()
@@ -71,7 +74,7 @@ class CircuitsActivity : PageActivity() {
                 row.setPadding(0, dp(8), 0, 0)
                 val isActive = c.name == active?.name
                 val name = TextView(this)
-                val badge = if (c.official) " [OFFICIAL]" else if (c.ownerUid == currentUid) " [MINE]" else ""
+                val badge = if (c.official) " [OFFICIAL]" else if (currentUid != null && c.ownerUid == currentUid) " [MINE]" else ""
                 name.text = c.name + badge + (if (c.hasPitLane) "  · PIT" else "")
                 name.textSize = 16f
                 name.setTextColor(if (isActive) colLime else colText)
