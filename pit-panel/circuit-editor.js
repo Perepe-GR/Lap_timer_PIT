@@ -15,6 +15,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 p-4"><div><h2 class="text-lg font-bold text-sky-400">Circuit Editor</h2><p id="circuit-editor-status" class="text-sm font-semibold text-emerald-300" aria-live="polite">Step 1: Click on track to place line</p></div><div class="flex flex-1 flex-wrap justify-end gap-2"><div class="relative flex min-w-[240px] flex-1 gap-2"><input id="circuit-search" type="search" placeholder="Search track or town (e.g. Cardedeu)..." class="min-w-0 flex-1 rounded border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"><button id="circuit-search-button" class="rounded bg-sky-700 px-3 py-2 text-xs font-bold">SEARCH</button><div id="circuit-search-results" class="absolute left-0 right-0 top-full z-[2100] mt-1 hidden max-h-60 overflow-y-auto rounded border border-slate-600 bg-slate-900 shadow-xl"></div></div><button id="circuit-close" class="rounded bg-slate-700 px-3 py-2 text-sm font-bold">CLOSE</button></div></div>
           <div class="grid" style="grid-template-columns: 320px 1fr; height: calc(85vh - 56px); overflow: hidden;"><aside class="space-y-3 overflow-y-auto border-r border-slate-700 p-4">
             <label class="block text-xs font-bold uppercase text-slate-400">Circuit Name<input id="circuit-name" class="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"></label>
+            <label id="admin-official-row" class="hidden flex items-center gap-2 rounded border border-amber-500/30 bg-amber-500/5 p-2 text-xs font-semibold text-amber-200"><input id="circuit-official-checkbox" type="checkbox" class="h-4 w-4 rounded border-slate-600 bg-slate-900 text-amber-500">Official Circuit (Verified &amp; Protected)</label>
             <div class="grid grid-cols-2 gap-2"><label class="text-xs text-slate-400">Left width (m)<input id="width-left" type="number" min="0.1" step="0.5" value="5" class="mt-1 w-full rounded bg-slate-900 p-2 text-white"></label><label class="text-xs text-slate-400">Right width (m)<input id="width-right" type="number" min="0.1" step="0.5" value="5" class="mt-1 w-full rounded bg-slate-900 p-2 text-white"></label></div>
             <label class="block text-xs text-slate-400">Edit direction of<select id="heading-gate" class="mt-1 w-full rounded bg-slate-900 p-2 text-white"><option value="FINISH">FINISH</option></select></label>
             <div class="grid grid-cols-[1fr_auto_auto] items-end gap-2"><label class="text-xs text-slate-400">Heading (°)<input id="heading-value" type="number" min="0" max="359.9" step="0.1" value="0" class="mt-1 w-full rounded bg-slate-900 p-2 font-mono text-white"></label><button id="heading-apply" class="rounded bg-emerald-700 p-2 text-xs font-bold">SET DIRECTION</button><button id="gate-delete" class="rounded border border-red-800 bg-red-950/70 p-2 text-xs font-bold text-red-300">DELETE SELECTED</button></div>
@@ -71,6 +72,10 @@
             try { readCircuit(typeof data.geojson === 'string' ? JSON.parse(data.geojson) : data.geojson); } catch (error) { alert('Unable to read circuit geometry: ' + error.message); }
         }
         $('circuit-name').value = circuitName;
+        const adminRow = $('admin-official-row');
+        if (adminRow) adminRow.classList.toggle('hidden', window.isPitAdmin !== true);
+        const officialCheckbox = $('circuit-official-checkbox');
+        if (officialCheckbox) officialCheckbox.checked = data?.official === true;
         const modal = $('circuit-editor-modal');
         modal.classList.remove('hidden');
         requestAnimationFrame(() => {
@@ -434,8 +439,9 @@
                 geojson,
                 ownerUid: isEditing ? originalMetadata.ownerUid : (window.currentUserUid || null),
                 ownerEmail: isEditing ? originalMetadata.ownerEmail : (window.currentUserEmail || null),
-                official: isEditing ? originalMetadata.official : false
+                official: window.isPitAdmin === true ? Boolean($('circuit-official-checkbox')?.checked) : false
             };
+            if (window.isPitAdmin !== true) circuitData.ownerUid = window.currentUserUid;
             await target.set(circuitData);
             alert('Circuit saved successfully.'); close();
         } catch (error) { alert('Could not save circuit: ' + error.message); }

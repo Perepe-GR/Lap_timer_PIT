@@ -517,7 +517,7 @@
                 try {
                     const circuits = snapshot.val();
                     if (!circuits || typeof circuits !== 'object') {
-                        container.innerHTML = '<p class="text-slate-500 text-sm italic">No synchronized circuits found.</p>';
+                        container.innerHTML = '<tr><td colspan="4" class="p-3 text-slate-500 italic">No synchronized circuits found.</td></tr>';
                         return;
                     }
                     let count = 0;
@@ -525,43 +525,49 @@
                         const circuit = circuits[circuitId];
                         if (circuit && typeof circuit === 'object') {
                             count++;
-                            const card = document.createElement('div');
-                            card.className = 'bg-slate-900 p-4 rounded-lg border border-slate-700';
-                            const title = document.createElement('h4');
-                            title.className = 'font-bold text-white text-sm mb-1';
+                            const row = document.createElement('tr');
+                            row.className = 'hover:bg-slate-800/70';
+                            const title = document.createElement('td');
+                            title.className = 'p-3 font-bold text-white';
                             title.textContent = circuit.name || circuitId;
-                            const sectors = document.createElement('p');
-                            sectors.className = 'text-xs text-slate-400 mb-3';
-                            sectors.textContent = `Sectors: ${circuit.sectorCount || 'N/A'}`;
+                            const typeCell = document.createElement('td');
+                            typeCell.className = 'p-3';
+                            const sectors = document.createElement('td');
+                            sectors.className = 'p-3 text-center font-mono text-slate-300';
+                            sectors.textContent = String(circuit.sectorCount || 0);
                             const isOfficial = circuit.official === true;
                             const canEdit = Boolean(window.isPitAdmin || (!isOfficial && circuit.ownerUid && circuit.ownerUid === window.currentUserUid));
                             const badge = document.createElement('span');
-                            badge.className = `mb-3 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${isOfficial ? 'bg-emerald-500/20 text-emerald-300' : circuit.ownerUid === window.currentUserUid ? 'bg-cyan-500/20 text-cyan-300' : 'bg-slate-700 text-slate-300'}`;
-                            badge.textContent = isOfficial ? 'OFFICIAL' : circuit.ownerUid === window.currentUserUid ? 'MINE' : 'COMMUNITY';
+                            badge.className = `inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${isOfficial ? 'bg-emerald-500/20 text-emerald-300' : 'bg-cyan-500/20 text-cyan-300'}`;
+                            badge.textContent = isOfficial ? 'OFFICIAL' : circuit.ownerUid === window.currentUserUid ? 'MINE' : '-';
+                            typeCell.appendChild(badge);
                             const actions = document.createElement('div');
-                            actions.className = 'flex gap-2';
+                            actions.className = 'flex justify-end gap-1.5';
                             const clone = document.createElement('button');
-                            clone.className = 'bg-cyan-800 hover:bg-cyan-700 px-3 py-1 rounded text-xs font-bold';
+                            clone.className = 'bg-cyan-800 hover:bg-cyan-700 px-2 py-1 rounded text-[10px] font-bold';
                             clone.textContent = 'CLONE';
                             clone.onclick = () => window.cloneCircuit(circuitId);
                             actions.append(clone);
                             if (canEdit) {
                                 const edit = document.createElement('button');
-                                edit.className = 'bg-sky-700 hover:bg-sky-600 px-3 py-1 rounded text-xs font-bold';
+                                edit.className = 'bg-sky-700 hover:bg-sky-600 px-2 py-1 rounded text-[10px] font-bold';
                                 edit.textContent = 'EDIT';
                                 edit.onclick = () => window.CircuitEditor.openEdit(circuitId, circuit);
                                 const remove = document.createElement('button');
-                                remove.className = 'bg-red-900/70 hover:bg-red-700 px-3 py-1 rounded text-xs font-bold text-red-200';
+                                remove.className = 'bg-red-900/70 hover:bg-red-700 px-2 py-1 rounded text-[10px] font-bold text-red-200';
                                 remove.textContent = 'DELETE';
                                 remove.onclick = () => window.CircuitEditor.deleteCircuit(circuitId);
                                 actions.append(edit, remove);
                             }
-                            card.append(title, badge, sectors, actions);
-                            container.appendChild(card);
+                            const actionCell = document.createElement('td');
+                            actionCell.className = 'p-3';
+                            actionCell.appendChild(actions);
+                            row.append(title, typeCell, sectors, actionCell);
+                            container.appendChild(row);
                         }
                     });
                     if (count === 0) {
-                        container.innerHTML = '<p class="text-slate-500 text-sm italic">No synchronized circuits found.</p>';
+                        container.innerHTML = '<tr><td colspan="4" class="p-3 text-slate-500 italic">No synchronized circuits found.</td></tr>';
                     }
                 } catch (err) {
                     console.error('Error loading circuits repository:', err);
@@ -570,9 +576,29 @@
             }, err => {
                 console.warn('Error reading circuits node:', err);
                 const container = document.getElementById('circuits-repository-list');
-                if (container) container.innerHTML = '<p class="text-slate-500 text-sm italic">No synchronized circuits found.</p>';
+                if (container) container.innerHTML = '<tr><td colspan="4" class="p-3 text-slate-500 italic">No synchronized circuits found.</td></tr>';
             });
         }
+
+        function bindSectionToggle(buttonId, contentId, storageKey) {
+            const button = document.getElementById(buttonId), content = document.getElementById(contentId);
+            if (!button || !content || button.dataset.bound) return;
+            const apply = hidden => {
+                content.classList.toggle('hidden', hidden);
+                button.textContent = hidden ? 'Show' : 'Hide';
+            };
+            let hidden = false;
+            try { hidden = localStorage.getItem(storageKey) === 'true'; } catch (_) {}
+            apply(hidden);
+            button.dataset.bound = 'true';
+            button.onclick = () => {
+                hidden = !hidden;
+                apply(hidden);
+                try { localStorage.setItem(storageKey, String(hidden)); } catch (_) {}
+            };
+        }
+        bindSectionToggle('liveTimingToggle', 'liveTimingContent', 'pitPanelLiveTimingHidden');
+        bindSectionToggle('circuitsRepositoryToggle', 'circuitsRepositoryContent', 'pitPanelCircuitsRepositoryHidden');
 
         window.cloneCircuit = async function(sourceKey) {
             try {

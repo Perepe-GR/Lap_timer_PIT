@@ -75,7 +75,7 @@
       ".read": "auth != null",
       "$circuitKey": {
         ".write": "auth != null && ((!data.exists() && ((newData.child('ownerUid').val() == auth.uid && newData.child('official').val() != true) || root.child('admins').child(auth.uid).exists())) || (data.exists() && ((data.child('official').val() != true && data.child('ownerUid').val() == auth.uid) || root.child('admins').child(auth.uid).exists())))",
-        ".validate": "!newData.exists() || (newData.hasChildren(['name', 'geojson', 'updatedAt']) && (!data.exists() ? (root.child('admins').child(auth.uid).exists() || newData.child('ownerUid').val() == auth.uid) : (root.child('admins').child(auth.uid).exists() || (newData.child('ownerUid').val() == data.child('ownerUid').val() && newData.child('official').val() == data.child('official').val()))))"
+        ".validate": "!newData.exists() || (newData.hasChildren(['name', 'geojson', 'updatedAt']) && (root.child('admins').child(auth.uid).exists() || ((!newData.child('official').exists() || newData.child('official').val() == false) && (!data.exists() ? newData.child('ownerUid').val() == auth.uid : newData.child('ownerUid').val() == data.child('ownerUid').val()))))"
       }
     }
   }

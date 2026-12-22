@@ -205,7 +205,7 @@
                         </div>
                         <div class="flex items-center gap-2">
                             <button id="liveTrackRotate" type="button" class="bg-slate-700 hover:bg-slate-600 px-2.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap">Rotate 90°</button>
-                            <button id="liveTrackToggle" type="button" class="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded-lg text-xs font-bold">Hide</button>
+                    <button id="liveTrackToggle" type="button" class="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded-lg text-xs font-bold">Hide</button>
                         </div>
                     </div>
                 </div>
@@ -218,9 +218,9 @@
                     <h3 class="text-base font-bold text-cyan-400 flex items-center gap-2">
                         <span>⏱️ Live Timing & Sector Splits</span>
                     </h3>
-                    <span class="text-xs text-slate-400 font-mono">Node: /rooms/<span id="lbl-live-room"></span>/live</span>
+                    <div class="flex items-center gap-3"><span class="text-xs text-slate-400 font-mono">Node: /rooms/<span id="lbl-live-room"></span>/live</span><button id="liveTimingToggle" type="button" class="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded-lg text-xs font-bold">Hide</button></div>
                 </div>
-                <div class="overflow-x-auto">
+                <div id="liveTimingContent" class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="border-b border-slate-700 text-xs font-semibold uppercase tracking-wider text-slate-400 bg-slate-900/50">
@@ -247,10 +247,10 @@
             <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg">
                 <div class="flex justify-between items-center mb-4 gap-4">
                     <h3 class="text-base font-bold text-sky-400">🗺️ Synchronized Circuits Repository</h3>
-                    <button type="button" onclick="CircuitEditor.openNew()" class="bg-sky-600 hover:bg-sky-500 px-4 py-2 rounded-lg text-xs font-bold tracking-wide">+ NEW CIRCUIT</button>
+                    <div class="flex items-center gap-2"><button type="button" onclick="CircuitEditor.openNew()" class="bg-sky-600 hover:bg-sky-500 px-4 py-2 rounded-lg text-xs font-bold tracking-wide">+ NEW CIRCUIT</button><button id="circuitsRepositoryToggle" type="button" class="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded-lg text-xs font-bold">Hide</button></div>
                 </div>
-                <div id="circuits-repository-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <p class="text-slate-500 text-sm italic">Loading circuits from Firebase...</p>
+                <div id="circuitsRepositoryContent" class="max-h-[280px] overflow-y-auto border border-slate-700 rounded-lg">
+                    <table class="w-full text-left border-collapse bg-slate-950/40"><thead class="sticky top-0 bg-slate-900 text-slate-400 text-xs uppercase"><tr><th class="p-3">Circuit</th><th class="p-3">Type</th><th class="p-3 text-center">Sectors</th><th class="p-3 text-right">Actions</th></tr></thead><tbody id="circuits-repository-list" class="divide-y divide-slate-700/50 text-sm"><tr><td colspan="4" class="p-3 text-slate-500 italic">Loading circuits from Firebase...</td></tr></tbody></table>
                 </div>
             </div>
         </section>
@@ -262,6 +262,6 @@
     <script src="app-core.js?v=3"></script>
     <script src="live-timing.js"></script>
     <script src="live-map.js"></script>
-    <script src="circuit-editor.js?v=14"></script>
+    <script src="circuit-editor.js?v=15"></script>
 </body>
 </html>
