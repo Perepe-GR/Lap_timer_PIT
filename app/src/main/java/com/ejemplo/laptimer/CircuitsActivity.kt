@@ -37,7 +37,8 @@ class CircuitsActivity : PageActivity() {
 
     override fun build() {
         val account = TextView(this)
-        account.text = FirebaseAuthManager.currentEmail()?.let { "Account: $it" } ?: "Account: Guest (Sign In)"
+        val email = FirebaseAuthManager.currentEmail()
+        account.text = if (email.isNullOrBlank()) "Account: Guest (Tap to Sign In)" else "Account: $email"
         account.setTextColor(colLime)
         account.setPadding(dp(12), dp(8), dp(12), dp(8))
         account.setOnClickListener {
@@ -57,36 +58,38 @@ class CircuitsActivity : PageActivity() {
         }
 
         val list = store.list()
+        val currentUid = FirebaseAuthManager.currentUid()
         val c1 = card("Saved Circuits")
         if (list.isEmpty()) {
             note(c1, "No circuits saved.")
         } else {
             for (c in list) {
-                val canEdit = !c.official && (c.ownerUid == null || c.ownerUid == FirebaseAuthManager.currentUid())
+                val canEdit = !c.official && (c.ownerUid == null || c.ownerUid == currentUid)
                 val row = LinearLayout(this)
                 row.orientation = LinearLayout.HORIZONTAL
                 row.gravity = Gravity.CENTER_VERTICAL
                 row.setPadding(0, dp(8), 0, 0)
                 val isActive = c.name == active?.name
                 val name = TextView(this)
-                val badge = if (c.official) " [OFFICIAL]" else if (c.ownerUid == FirebaseAuthManager.currentUid()) " [MINE]" else ""
+                val badge = if (c.official) " [OFFICIAL]" else if (c.ownerUid == currentUid) " [MINE]" else ""
                 name.text = c.name + badge + (if (c.hasPitLane) "  · PIT" else "")
                 name.textSize = 16f
                 name.setTextColor(if (isActive) colLime else colText)
                 row.addView(name, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                if (!isActive) {
-                    row.addView(button("SELECT") {
-                        store.activeName = c.name
-                        toast("Active circuit: ${c.name}")
-                        rebuild()
-                    })
-                }
+                row.addView(button("SELECT") {
+                    store.activeName = c.name
+                    toast("Active circuit: ${c.name}")
+                    rebuild()
+                })
                 if (!canEdit) {
-                    row.addView(button("CLONE") {
+                    val action = button("CLONE") {
                         CircuitDialogs.cloneCircuit(this, store, c) {
                             toast("Circuit cloned: ${it.name}"); rebuild()
                         }
-                    })
+                    }
+                    val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    params.marginStart = dp(8)
+                    row.addView(action, params)
                 } else {
                     val del = button("DELETE") { confirmDelete(c) }
                     val dlp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -106,8 +109,17 @@ class CircuitsActivity : PageActivity() {
         )
 
         val c3 = card("Active Circuit Actions")
-        val activeEditable = active?.let { !it.official && (it.ownerUid == null || it.ownerUid == FirebaseAuthManager.currentUid()) } == true
-        if (activeEditable) addButton(c3, button("EDIT ON MAP (gate width, PIT & PADDOCK)") { editOnMap() })
+        val activeEditable = active?.let { !it.official && (it.ownerUid == null || it.ownerUid == currentUid) } == true
+        if (active != null) {
+            val editLabel = if (activeEditable) "EDIT ON MAP (gate width, PIT & PADDOCK)" else "CLONE TO EDIT"
+            addButton(c3, button(editLabel) {
+                if (activeEditable) editOnMap()
+                else CircuitDialogs.cloneCircuit(this, store, active) {
+                    toast("Circuit cloned: ${it.name}")
+                    rebuild()
+                }
+            })
+        }
         addButton(c3, button("EXPORT") { exportCircuit() })
         addButton(c3, button("IMPORT CIRCUIT") { importLauncher.launch(arrayOf("*/*")) })
     }

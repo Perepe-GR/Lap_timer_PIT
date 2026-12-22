@@ -10,11 +10,14 @@ import com.ejemplo.laptimer.R
 
 object AccountAuthDialog {
     fun show(context: Context, onAuthChanged: () -> Unit) {
-        val identity = FirebaseAuthManager.currentEmail()?.let { "Signed in: $it" } ?: "Guest (Anonymous)"
+        val email = FirebaseAuthManager.currentEmail()
+        val identity = if (email.isNullOrBlank()) "Guest (Anonymous)" else "Signed in: $email"
+        val actions = mutableListOf("SIGN IN", "CREATE ACCOUNT", "RESET PASSWORD")
+        if (!email.isNullOrBlank()) actions.add("SIGN OUT")
         AlertDialog.Builder(context, R.style.Theme_LapTimer_Dialog)
             .setTitle("Account")
             .setMessage(identity)
-            .setItems(arrayOf("Sign In", "Create Account", "Reset Password", "Sign Out")) { _, which ->
+            .setItems(actions.toTypedArray()) { _, which ->
                 when (which) {
                     0 -> credentials(context, "Sign In", true, onAuthChanged)
                     1 -> credentials(context, "Create Account", false, onAuthChanged)
@@ -31,7 +34,7 @@ object AccountAuthDialog {
         val pass = EditText(context).apply { hint = "Password"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 0, 32, 0); addView(email); addView(pass) }
         AlertDialog.Builder(context, R.style.Theme_LapTimer_Dialog).setTitle(title).setView(box)
-            .setPositiveButton("Continue") { _, _ ->
+            .setPositiveButton(if (signIn) "SIGN IN" else "CREATE ACCOUNT") { _, _ ->
                 val done: (Boolean, String?) -> Unit = { ok, error -> result(context, ok, error ?: "$title successful", changed) }
                 if (signIn) FirebaseAuthManager.signInWithEmail(email.text.toString(), pass.text.toString(), done)
                 else FirebaseAuthManager.registerWithEmail(email.text.toString(), pass.text.toString(), done)

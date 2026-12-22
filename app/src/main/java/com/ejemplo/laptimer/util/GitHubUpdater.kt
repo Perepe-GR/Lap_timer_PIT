@@ -22,11 +22,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.launch
 
-data class UpdateInfo(
-    val versionName: String,
-    val downloadUrl: String,
-    val releaseNotes: String
-)
+data class UpdateInfo(val versionName: String, val downloadUrl: String, val releaseNotes: String)
 
 class GitHubUpdater(
     private val context: Context? = null,
@@ -46,26 +42,23 @@ class GitHubUpdater(
             Toast.makeText(activity, "App is up to date (v${BuildConfig.VERSION_NAME})", Toast.LENGTH_SHORT).show()
             return
         }
-        AlertDialog.Builder(activity)
-            .setTitle("Update available")
-            .setMessage("Current version: v${BuildConfig.VERSION_NAME}\nLatest version: ${latest.versionName}\n\n${latest.releaseNotes}")
-            .setNegativeButton("CLOSE", null)
-            .setPositiveButton("UPDATE") { _, _ ->
-                CoroutineScope(Dispatchers.Main + SupervisorJob()).launch {
-                    downloadAndInstall(latest.downloadUrl, {}, { error ->
-                        activity.runOnUiThread {
-                            Toast.makeText(activity, "Update error: $error", Toast.LENGTH_LONG).show()
-                        }
-                    })
-                }
-            }
-            .show()
+        showUpdateDialog(activity, latest)
     }
 
-    suspend fun checkForUpdate(currentVersion: String): UpdateInfo? {
-        val latest = checkLatestRelease() ?: return null
-        return latest.takeIf { isNewerVersion(currentVersion, it.versionName) }
+    private fun showUpdateDialog(activity: Activity, latest: UpdateInfo) {
+        AlertDialog.Builder(activity).setTitle("Update available")
+            .setMessage("Current version: v${BuildConfig.VERSION_NAME}\nLatest version: ${latest.versionName}\n\n${latest.releaseNotes}")
+            .setNegativeButton("CLOSE", null).setPositiveButton("UPDATE") { _, _ ->
+                CoroutineScope(Dispatchers.Main + SupervisorJob()).launch {
+                    downloadAndInstall(latest.downloadUrl, {}, { error ->
+                        activity.runOnUiThread { Toast.makeText(activity, "Update error: $error", Toast.LENGTH_LONG).show() }
+                    })
+                }
+            }.show()
     }
+
+    suspend fun checkForUpdate(currentVersion: String): UpdateInfo? =
+        checkLatestRelease()?.takeIf { isNewerVersion(currentVersion, it.versionName) }
 
     suspend fun checkLatestRelease(): UpdateInfo? = withContext(Dispatchers.IO) {
         lastCheckError = null
@@ -97,11 +90,7 @@ class GitHubUpdater(
                 }
 
                 if (tagName.isNotEmpty() && apkUrl != null) {
-                    return@withContext UpdateInfo(
-                        versionName = tagName,
-                        downloadUrl = apkUrl,
-                        releaseNotes = body
-                    )
+                    return@withContext UpdateInfo(tagName, apkUrl, body)
                 }
             } else {
                 lastCheckError = "HTTP ${connection.responseCode}: ${connection.responseMessage}"
@@ -156,9 +145,7 @@ class GitHubUpdater(
                 }
             }
 
-            val installError = withContext(Dispatchers.Main) {
-                installApk(file)
-            }
+            val installError = withContext(Dispatchers.Main) { installApk(file) }
             if (installError != null) {
                 onError(installError)
                 return@withContext false
@@ -197,7 +184,6 @@ class GitHubUpdater(
         }
     }
 
-    fun isNewerVersion(currentVersion: String, remoteVersion: String): Boolean {
-        return UpdateVersion.isNewer(currentVersion, remoteVersion)
-    }
+    fun isNewerVersion(currentVersion: String, remoteVersion: String): Boolean =
+        UpdateVersion.isNewer(currentVersion, remoteVersion)
 }
