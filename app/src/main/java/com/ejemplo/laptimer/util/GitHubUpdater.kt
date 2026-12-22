@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.app.Activity
+import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
@@ -30,12 +32,13 @@ class GitHubUpdater(
     private val context: Context? = null,
     private val githubRepo: String = "Perepe-GR/Lap_timer_PIT"
 ) {
+    private var lastCheckError: String? = null
+    val checkError: String? get() = lastCheckError
 
     suspend fun checkManual(activity: Activity) {
         val latest = checkLatestRelease()
-        if (activity.isFinishing) return
         if (latest == null) {
-            Toast.makeText(activity, "Could not check updates: check internet connection", Toast.LENGTH_LONG).show()
+            Toast.makeText(activity, "Could not check updates: ${lastCheckError ?: "unknown error"}", Toast.LENGTH_LONG).show()
             return
         }
         val hasUpdate = isNewerVersion(BuildConfig.VERSION_NAME, latest.versionName)
@@ -65,6 +68,7 @@ class GitHubUpdater(
     }
 
     suspend fun checkLatestRelease(): UpdateInfo? = withContext(Dispatchers.IO) {
+        lastCheckError = null
         try {
             val url = URL("https://api.github.com/repos/$githubRepo/releases/latest")
             val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -99,9 +103,14 @@ class GitHubUpdater(
                         releaseNotes = body
                     )
                 }
+            } else {
+                lastCheckError = "HTTP ${connection.responseCode}: ${connection.responseMessage}"
+            }
+            if (lastCheckError == null) {
+                lastCheckError = "Release response did not contain a version tag and APK asset"
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            lastCheckError = e.localizedMessage ?: e.javaClass.simpleName
         }
         null
     }
@@ -123,7 +132,7 @@ class GitHubUpdater(
             }
 
             if (connection.responseCode != HttpURLConnection.HTTP_OK && connection.responseCode != HttpURLConnection.HTTP_ACCEPTED) {
-                onError("Error HTTP al descarregar: ${connection.responseCode}")
+                onError("Download failed: HTTP ${connection.responseCode} ${connection.responseMessage}")
                 return@withContext false
             }
 
@@ -147,20 +156,31 @@ class GitHubUpdater(
                 }
             }
 
-            withContext(Dispatchers.Main) {
+            val installError = withContext(Dispatchers.Main) {
                 installApk(file)
+            }
+            if (installError != null) {
+                onError(installError)
+                return@withContext false
             }
             true
         } catch (e: Exception) {
-            e.printStackTrace()
-            onError(e.localizedMessage ?: "Error desconegut en descarregar")
+            onError(e.localizedMessage ?: e.javaClass.simpleName)
             false
         }
     }
 
-    private fun installApk(file: File) {
-        val ctx = context ?: return
+    private fun installApk(file: File): String? {
+        val ctx = context ?: return "Context not provided"
         try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
+                val settingsIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                    data = Uri.parse("package:${ctx.packageName}")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                ctx.startActivity(settingsIntent)
+                return "Allow unknown app installs for LapTimer, then try the update again"
+            }
             val uri: Uri = FileProvider.getUriForFile(
                 ctx,
                 "${ctx.packageName}.fileprovider",
@@ -171,23 +191,13 @@ class GitHubUpdater(
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
             }
             ctx.startActivity(intent)
+            return null
         } catch (e: Exception) {
-            e.printStackTrace()
+            return e.localizedMessage ?: e.javaClass.simpleName
         }
     }
 
     fun isNewerVersion(currentVersion: String, remoteVersion: String): Boolean {
-        val cleanCurrent = currentVersion.removePrefix("v").trim()
-        val cleanRemote = remoteVersion.removePrefix("v").trim()
-        val currentParts = cleanCurrent.split(".").mapNotNull { it.toIntOrNull() }
-        val remoteParts = cleanRemote.split(".").mapNotNull { it.toIntOrNull() }
-
-        for (i in 0 until maxOf(currentParts.size, remoteParts.size)) {
-            val curr = currentParts.getOrElse(i) { 0 }
-            val rem = remoteParts.getOrElse(i) { 0 }
-            if (rem > curr) return true
-            if (rem < curr) return false
-        }
-        return false
+        return UpdateVersion.isNewer(currentVersion, remoteVersion)
     }
 }

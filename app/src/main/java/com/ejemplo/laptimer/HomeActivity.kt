@@ -75,6 +75,9 @@ class HomeActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val updater = GitHubUpdater(this@HomeActivity)
             val update = updater.checkForUpdate(BuildConfig.VERSION_NAME)
+            if (update == null && updater.checkError != null && !isFinishing) {
+                android.widget.Toast.makeText(this@HomeActivity, "Update check failed: ${updater.checkError}", android.widget.Toast.LENGTH_LONG).show()
+            }
             if (update != null && !isFinishing) {
                 AlertDialog.Builder(this@HomeActivity)
                     .setTitle("Actualització disponible (${update.versionName})")
