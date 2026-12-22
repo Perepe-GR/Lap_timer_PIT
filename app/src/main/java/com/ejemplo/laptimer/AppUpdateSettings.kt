@@ -8,7 +8,7 @@ import kotlinx.coroutines.launch
 internal fun SessionSettingsActivity.addAppUpdateSection() {
     val section = card("App Update")
     label(section, "Current version: ${BuildConfig.VERSION_NAME}")
-    val checkButton: TextView = button("CHECK FOR UPDATES") {
+    val btn: TextView = button("CHECK FOR UPDATES") {
         isEnabled = false
         text = "Checking..."
         lifecycleScope.launch {
@@ -20,5 +20,5 @@ internal fun SessionSettingsActivity.addAppUpdateSection() {
             }
         }
     }
-    addButton(section, checkButton)
+    addButton(section, btn)
 }
