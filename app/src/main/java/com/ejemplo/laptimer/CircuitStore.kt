@@ -3,6 +3,7 @@ package com.ejemplo.laptimer
 import android.content.Context
 import org.json.JSONObject
 import java.io.File
+import com.ejemplo.laptimer.firebase.FirebaseAuthManager
 
 /** Stores circuits locally and syncs with the global Firebase /circuits repository. */
 class CircuitStore(private val context: Context) {
@@ -22,6 +23,7 @@ class CircuitStore(private val context: Context) {
         val payload = JSONObject().apply {
             put("name", c.name); put("signature", c.signature()); put("sectorCount", c.sectorCount)
             put("geojson", CircuitSerializer.toJson(c)); put("updatedAt", System.currentTimeMillis())
+            put("ownerUid", c.ownerUid ?: FirebaseAuthManager.currentUid()); put("official", c.official)
         }.toString()
         Thread {
             try {
@@ -90,9 +92,12 @@ class CircuitStore(private val context: Context) {
     }
 
     fun delete(name: String) { fileFor(name).delete() }
-    /** Deletes locally and from Firebase only for an admin/developer app. */
+    /** Deletes local data and removes only non-official circuits owned by this user or unclaimed. */
     fun deleteFromFirebase(name: String, isAdmin: Boolean): Boolean {
-        delete(name); if (!isAdmin) return false
+        val circuit = list().firstOrNull { it.name == name } ?: return false
+        delete(name)
+        val uid = FirebaseAuthManager.currentUid()
+        if (circuit.official || (circuit.ownerUid != null && circuit.ownerUid != uid)) return false
         val dbUrl = NetSettings(context).dbUrl.ifBlank { "https://laptimer-pit-default-rtdb.europe-west1.firebasedatabase.app" }
         val key = name.lowercase().replace(Regex("[^a-z0-9]"), "_")
         Thread {
@@ -100,7 +105,16 @@ class CircuitStore(private val context: Context) {
                 val token = kotlinx.coroutines.runBlocking { try { com.ejemplo.laptimer.firebase.FirebaseAuthManager.getIdToken() } catch (_: Exception) { null } }
                 val auth = if (!token.isNullOrBlank()) "?auth=$token" else ""
                 val conn = java.net.URL("${dbUrl.trimEnd('/')}/circuits/$key.json$auth").openConnection() as java.net.HttpURLConnection
-                conn.requestMethod = "DELETE"; conn.connectTimeout = 5000; conn.readTimeout = 5000; conn.responseCode; conn.disconnect()
+                conn.requestMethod = "GET"; conn.connectTimeout = 5000; conn.readTimeout = 5000
+                val response = if (conn.responseCode in 200..299) conn.inputStream.bufferedReader().use { it.readText() } else ""
+                conn.disconnect()
+                val remote = JSONObject(response)
+                val remoteOwner = remote.optString("ownerUid").takeIf { it.isNotBlank() && it != "null" }
+                if (!remote.optBoolean("official", false) && (remoteOwner == null || remoteOwner == uid)) {
+                    val deletion = java.net.URL("${dbUrl.trimEnd('/')}/circuits/$key.json$auth").openConnection() as java.net.HttpURLConnection
+                    deletion.requestMethod = "DELETE"; deletion.connectTimeout = 5000; deletion.readTimeout = 5000
+                    deletion.responseCode; deletion.disconnect()
+                }
             } catch (_: Exception) { /* Ignore network failures. */ }
         }.start()
         return true

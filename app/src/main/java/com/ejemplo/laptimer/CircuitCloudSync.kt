@@ -54,7 +54,11 @@ class CircuitCloudSync(context: Context) {
             val node = root.optJSONObject(nodes.next()) ?: continue
             val geojson = node.optString("geojson", "")
             if (geojson.isBlank()) continue
-            val circuit = runCatching { CircuitSerializer.fromJson(geojson) }.getOrNull() ?: continue
+            val parsed = runCatching { CircuitSerializer.fromJson(geojson) }.getOrNull() ?: continue
+            val circuit = parsed.copy(
+                ownerUid = node.optString("ownerUid").takeIf { it.isNotBlank() && it != "null" },
+                official = node.optBoolean("official", false)
+            )
             val local = locals[circuit.name]
             val remoteUpdatedAt = node.optLong("updatedAt", 0L)
             val localUpdatedAt = store.localLastModified(circuit.name)

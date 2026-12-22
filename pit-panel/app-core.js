@@ -11,8 +11,74 @@
         window.db = db;
         const auth = firebase.auth();
         window.pitFirebaseDb = db;
-        auth.signInAnonymously().catch(err => {
-            console.error("Firebase Anonymous Auth failed:", err);
+        let circuitsListenerAttached = false;
+        auth.onAuthStateChanged(async user => {
+            if (!user) {
+                try { await auth.signInAnonymously(); } catch (err) { console.error('Firebase Anonymous Auth failed:', err); }
+                return;
+            }
+            window.currentUserUid = user.uid;
+            window.currentUserEmail = user.email || null;
+            try {
+                const adminSnapshot = await db.ref('admins/' + user.uid).once('value');
+                window.isPitAdmin = adminSnapshot.val() === true;
+            } catch (err) {
+                window.isPitAdmin = false;
+                console.warn('Could not read pit admin status:', err);
+            }
+            loadCircuitsRepository();
+            updateAuthStatus(user);
+        });
+
+        function updateAuthStatus(user) {
+            const label = document.getElementById('auth-user-label');
+            const adminBadge = document.getElementById('auth-admin-badge');
+            const signIn = document.getElementById('auth-open-button');
+            const signOut = document.getElementById('auth-sign-out-button');
+            if (label) label.textContent = user && !user.isAnonymous && user.email ? user.email : 'Guest (Anonymous)';
+            if (adminBadge) adminBadge.classList.toggle('hidden', window.isPitAdmin !== true);
+            if (signIn) signIn.classList.toggle('hidden', Boolean(user && !user.isAnonymous));
+            if (signOut) signOut.classList.toggle('hidden', !(user && !user.isAnonymous));
+        }
+
+        function showAuthError(error) {
+            const message = document.getElementById('auth-error-message');
+            if (message) { message.textContent = error?.message || 'Authentication failed.'; message.classList.remove('hidden'); }
+        }
+
+        document.getElementById('auth-open-button')?.addEventListener('click', () => document.getElementById('auth-panel')?.classList.remove('hidden'));
+        document.getElementById('auth-close-button')?.addEventListener('click', () => document.getElementById('auth-panel')?.classList.add('hidden'));
+        document.getElementById('email-auth-form')?.addEventListener('submit', event => event.preventDefault());
+        async function setEmailAuthPersistence() {
+            const rememberChecked = document.getElementById('auth-remember')?.checked ?? true;
+            const persistence = rememberChecked
+                ? firebase.auth.Auth.Persistence.LOCAL
+                : firebase.auth.Auth.Persistence.SESSION;
+            await auth.setPersistence(persistence);
+        }
+        document.getElementById('auth-sign-in-button')?.addEventListener('click', async () => {
+            try {
+                await setEmailAuthPersistence();
+                await auth.signInWithEmailAndPassword(document.getElementById('auth-email').value.trim(), document.getElementById('auth-password').value);
+                document.getElementById('auth-panel').classList.add('hidden');
+            } catch (error) { showAuthError(error); }
+        });
+        document.getElementById('auth-create-button')?.addEventListener('click', async () => {
+            try {
+                await setEmailAuthPersistence();
+                await auth.createUserWithEmailAndPassword(document.getElementById('auth-email').value.trim(), document.getElementById('auth-password').value);
+                document.getElementById('auth-panel').classList.add('hidden');
+            } catch (error) { showAuthError(error); }
+        });
+        document.getElementById('auth-reset-button')?.addEventListener('click', async () => {
+            const email = document.getElementById('auth-email').value.trim();
+            if (!email) { showAuthError(new Error('Enter your email address first.')); return; }
+            try { await auth.sendPasswordResetEmail(email); showAuthError(new Error('Password reset email sent.')); }
+            catch (error) { showAuthError(error); }
+        });
+        document.getElementById('auth-sign-out-button')?.addEventListener('click', async () => {
+            try { await auth.signOut(); }
+            catch (error) { showAuthError(error); }
         });
         let activeTeamName = null;
         Object.defineProperty(window, 'teamName', { configurable: true, get: () => activeTeamName, set: value => { activeTeamName = value; } });
@@ -79,10 +145,6 @@
 
         async function verifyTeamCredentials(teamName, pin) {
             try {
-                if (!auth.currentUser) {
-                    try { await auth.signInAnonymously(); } catch (e) {}
-                }
-
                 let meta = null;
                 try {
                     const metaSnap = await db.ref('rooms/' + teamName + '/meta').once('value');
@@ -445,7 +507,10 @@
         }
 
         function loadCircuitsRepository() {
-            db.ref('circuits').on('value', snapshot => {
+            const circuitsRef = db.ref('circuits');
+            if (circuitsListenerAttached) circuitsRef.off('value');
+            circuitsListenerAttached = true;
+            circuitsRef.on('value', snapshot => {
                 const container = document.getElementById('circuits-repository-list');
                 if (!container) return;
                 container.innerHTML = '';
@@ -468,18 +533,30 @@
                             const sectors = document.createElement('p');
                             sectors.className = 'text-xs text-slate-400 mb-3';
                             sectors.textContent = `Sectors: ${circuit.sectorCount || 'N/A'}`;
+                            const isOfficial = circuit.official === true;
+                            const canEdit = Boolean(window.isPitAdmin || (!isOfficial && circuit.ownerUid && circuit.ownerUid === window.currentUserUid));
+                            const badge = document.createElement('span');
+                            badge.className = `mb-3 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${isOfficial ? 'bg-emerald-500/20 text-emerald-300' : circuit.ownerUid === window.currentUserUid ? 'bg-cyan-500/20 text-cyan-300' : 'bg-slate-700 text-slate-300'}`;
+                            badge.textContent = isOfficial ? 'OFFICIAL' : circuit.ownerUid === window.currentUserUid ? 'MINE' : 'COMMUNITY';
                             const actions = document.createElement('div');
                             actions.className = 'flex gap-2';
-                            const edit = document.createElement('button');
-                            edit.className = 'bg-sky-700 hover:bg-sky-600 px-3 py-1 rounded text-xs font-bold';
-                            edit.textContent = 'EDIT';
-                            edit.onclick = () => window.CircuitEditor.openEdit(circuitId, circuit);
-                            const remove = document.createElement('button');
-                            remove.className = 'bg-red-900/70 hover:bg-red-700 px-3 py-1 rounded text-xs font-bold text-red-200';
-                            remove.textContent = 'DELETE';
-                            remove.onclick = () => window.CircuitEditor.deleteCircuit(circuitId);
-                            actions.append(edit, remove);
-                            card.append(title, sectors, actions);
+                            const clone = document.createElement('button');
+                            clone.className = 'bg-cyan-800 hover:bg-cyan-700 px-3 py-1 rounded text-xs font-bold';
+                            clone.textContent = 'CLONE';
+                            clone.onclick = () => window.cloneCircuit(circuitId);
+                            actions.append(clone);
+                            if (canEdit) {
+                                const edit = document.createElement('button');
+                                edit.className = 'bg-sky-700 hover:bg-sky-600 px-3 py-1 rounded text-xs font-bold';
+                                edit.textContent = 'EDIT';
+                                edit.onclick = () => window.CircuitEditor.openEdit(circuitId, circuit);
+                                const remove = document.createElement('button');
+                                remove.className = 'bg-red-900/70 hover:bg-red-700 px-3 py-1 rounded text-xs font-bold text-red-200';
+                                remove.textContent = 'DELETE';
+                                remove.onclick = () => window.CircuitEditor.deleteCircuit(circuitId);
+                                actions.append(edit, remove);
+                            }
+                            card.append(title, badge, sectors, actions);
                             container.appendChild(card);
                         }
                     });
@@ -496,6 +573,18 @@
                 if (container) container.innerHTML = '<p class="text-slate-500 text-sm italic">No synchronized circuits found.</p>';
             });
         }
+
+        window.cloneCircuit = async function(sourceKey) {
+            try {
+                const snapshot = await db.ref('circuits/' + sourceKey).once('value');
+                const source = snapshot.val();
+                if (!source) throw new Error('Circuit not found.');
+                window.CircuitEditor.openClone(sourceKey, source);
+            } catch (error) {
+                console.error('Could not clone circuit:', error);
+                alert('Could not clone circuit: ' + error.message);
+            }
+        };
 
         document.getElementById('login-form').addEventListener('submit', async (e) => {
             e.preventDefault();

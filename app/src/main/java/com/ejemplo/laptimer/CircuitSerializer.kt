@@ -8,6 +8,8 @@ object CircuitSerializer {
     fun toJson(circuit: Circuit): String {
         val o = JSONObject()
         o.put("nombre", circuit.name)
+        o.put("ownerUid", circuit.ownerUid)
+        o.put("official", circuit.official)
         o.put("meta", pointToJson(circuit.finish))
         val arr = JSONArray()
         for (p in circuit.sectors) arr.put(pointToJson(p))
@@ -75,7 +77,9 @@ object CircuitSerializer {
         }
         return Circuit(
             o.getString("nombre"), pointFromJson(o.getJSONObject("meta")),
-            list, pin, pout, pad, cl, o.optBoolean("centerlineAuto", false)
+            list, pin, pout, pad, cl, o.optBoolean("centerlineAuto", false),
+            o.optString("ownerUid").takeIf { it.isNotBlank() && it != "null" },
+            o.optBoolean("official", false)
         )
     }
 

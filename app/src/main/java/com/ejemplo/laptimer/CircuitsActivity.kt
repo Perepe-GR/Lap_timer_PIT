@@ -7,15 +7,15 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import com.ejemplo.laptimer.editor.MapEditorActivity
+import com.ejemplo.laptimer.firebase.FirebaseAuthManager
+import com.ejemplo.laptimer.firebase.AccountAuthDialog
 
 /** Circuits management: select, create, edit, delete, import, export. */
 class CircuitsActivity : PageActivity() {
     override val pageTitle: String = "Circuits"
 
     private lateinit var store: CircuitStore
-    private lateinit var statsStore: StatsStore
     private lateinit var cloudSync: CircuitCloudSync
 
     private val importLauncher =
@@ -25,7 +25,6 @@ class CircuitsActivity : PageActivity() {
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         store = CircuitStore(this)
-        statsStore = StatsStore(this)
         cloudSync = CircuitCloudSync(this)
         store.startAutoSync { runOnUiThread { rebuild() } }
         super.onCreate(savedInstanceState)
@@ -37,6 +36,17 @@ class CircuitsActivity : PageActivity() {
     }
 
     override fun build() {
+        val account = TextView(this)
+        account.text = FirebaseAuthManager.currentEmail()?.let { "Account: $it" } ?: "Account: Guest (Sign In)"
+        account.setTextColor(colLime)
+        account.setPadding(dp(12), dp(8), dp(12), dp(8))
+        account.setOnClickListener {
+            AccountAuthDialog.show(this) {
+                rebuild()
+                cloudSync.sync { if (it > 0) rebuild() }
+            }
+        }
+        content.addView(account)
         val active = store.loadActive()
 
         val c0 = card("Active Circuit")
@@ -52,13 +62,15 @@ class CircuitsActivity : PageActivity() {
             note(c1, "No circuits saved.")
         } else {
             for (c in list) {
+                val canEdit = !c.official && (c.ownerUid == null || c.ownerUid == FirebaseAuthManager.currentUid())
                 val row = LinearLayout(this)
                 row.orientation = LinearLayout.HORIZONTAL
                 row.gravity = Gravity.CENTER_VERTICAL
                 row.setPadding(0, dp(8), 0, 0)
                 val isActive = c.name == active?.name
                 val name = TextView(this)
-                name.text = c.name + (if (c.hasPitLane) "  · PIT" else "")
+                val badge = if (c.official) " [OFFICIAL]" else if (c.ownerUid == FirebaseAuthManager.currentUid()) " [MINE]" else ""
+                name.text = c.name + badge + (if (c.hasPitLane) "  · PIT" else "")
                 name.textSize = 16f
                 name.setTextColor(if (isActive) colLime else colText)
                 row.addView(name, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -69,10 +81,18 @@ class CircuitsActivity : PageActivity() {
                         rebuild()
                     })
                 }
-                val del = button("DELETE") { confirmDelete(c) }
-                val dlp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                dlp.marginStart = dp(8)
-                row.addView(del, dlp)
+                if (!canEdit) {
+                    row.addView(button("CLONE") {
+                        CircuitDialogs.cloneCircuit(this, store, c) {
+                            toast("Circuit cloned: ${it.name}"); rebuild()
+                        }
+                    })
+                } else {
+                    val del = button("DELETE") { confirmDelete(c) }
+                    val dlp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    dlp.marginStart = dp(8)
+                    row.addView(del, dlp)
+                }
                 c1.addView(row)
             }
         }
@@ -86,21 +106,16 @@ class CircuitsActivity : PageActivity() {
         )
 
         val c3 = card("Active Circuit Actions")
-        addButton(c3, button("EDIT ON MAP (gate width, PIT & PADDOCK)") { editOnMap() })
+        val activeEditable = active?.let { !it.official && (it.ownerUid == null || it.ownerUid == FirebaseAuthManager.currentUid()) } == true
+        if (activeEditable) addButton(c3, button("EDIT ON MAP (gate width, PIT & PADDOCK)") { editOnMap() })
         addButton(c3, button("EXPORT") { exportCircuit() })
         addButton(c3, button("IMPORT CIRCUIT") { importLauncher.launch(arrayOf("*/*")) })
     }
 
-    override fun onRestart() {
-        super.onRestart()
-        rebuild()
-    }
+    override fun onRestart() { super.onRestart(); rebuild() }
 
     private fun newCircuit(name: String, onMap: Boolean) {
-        if (name.isEmpty()) {
-            toast("Enter a circuit name")
-            return
-        }
+        if (name.isEmpty()) { toast("Enter a circuit name"); return }
         if (onMap) {
             openMapEditor(name, true)
         } else {
@@ -124,41 +139,27 @@ class CircuitsActivity : PageActivity() {
 
     private fun editOnMap() {
         val c = store.loadActive()
-        if (c == null) {
-            toast("No active circuit")
-            return
-        }
+        if (c == null) { toast("No active circuit"); return }
         openMapEditor(c.name, false)
     }
 
     private fun confirmDelete(c: Circuit) {
-        AlertDialog.Builder(this)
-            .setTitle("Delete «${c.name}»")
-            .setMessage("This will also delete reference marks and records. Saved session logs will not be affected.")
-            .setPositiveButton("Delete") { _, _ ->
-                store.delete(c.name)
-                statsStore.clear(c.name)
+        CircuitDialogs.confirmDelete(this, store, c) {
                 if (store.activeName == c.name) store.activeName = null
                 toast("Circuit deleted")
                 rebuild()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
+        }
     }
 
     private fun exportCircuit() {
         val c = store.loadActive()
-        if (c == null) {
-            toast("No active circuit")
-            return
-        }
+        if (c == null) { toast("No active circuit"); return }
         Export.share(this, c.name + ".json", c.toJson(), "application/json")
     }
 
     private fun importCircuit(uri: Uri) {
         try {
-            val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                ?: throw IllegalStateException("Empty file")
+            val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: throw IllegalStateException("Empty file")
             val c = Circuit.fromJson(text)
             store.save(c)
             store.activeName = c.name

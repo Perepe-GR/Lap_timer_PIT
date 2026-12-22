@@ -2,12 +2,49 @@ package com.ejemplo.laptimer.firebase
 
 import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.EmailAuthProvider
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 
 /** Handles prior anonymous Firebase Auth and token retrieval for REST calls. */
 object FirebaseAuthManager {
+
+    fun currentUid(): String? = FirebaseAuth.getInstance().currentUser?.uid
+    fun currentEmail(): String? = FirebaseAuth.getInstance().currentUser?.email
+    fun isAnonymous(): Boolean = FirebaseAuth.getInstance().currentUser?.isAnonymous == true
+
+    fun signInWithEmail(email: String, pass: String, onResult: (Boolean, String?) -> Unit) {
+        FirebaseAuth.getInstance().signInWithEmailAndPassword(email.trim(), pass)
+            .addOnCompleteListener { onResult(it.isSuccessful, it.exception?.localizedMessage) }
+    }
+
+    fun registerWithEmail(email: String, pass: String, onResult: (Boolean, String?) -> Unit) {
+        val auth = FirebaseAuth.getInstance()
+        val current = auth.currentUser
+        if (current?.isAnonymous == true) {
+            current.linkWithCredential(EmailAuthProvider.getCredential(email.trim(), pass))
+                .addOnCompleteListener { linked ->
+                    if (linked.isSuccessful) onResult(true, null)
+                    else auth.createUserWithEmailAndPassword(email.trim(), pass)
+                        .addOnCompleteListener { created -> onResult(created.isSuccessful, created.exception?.localizedMessage) }
+                }
+        } else auth.createUserWithEmailAndPassword(email.trim(), pass)
+            .addOnCompleteListener { onResult(it.isSuccessful, it.exception?.localizedMessage) }
+    }
+
+    fun sendPasswordReset(email: String, onResult: (Boolean, String?) -> Unit) {
+        FirebaseAuth.getInstance().sendPasswordResetEmail(email.trim())
+            .addOnCompleteListener { onResult(it.isSuccessful, it.exception?.localizedMessage) }
+    }
+
+    fun signOutAndFallbackAnonymous(onResult: (Boolean, String?) -> Unit) {
+        val auth = FirebaseAuth.getInstance()
+        auth.signOut()
+        cachedToken = null
+        cachedTokenExpiryMs = 0L
+        auth.signInAnonymously().addOnCompleteListener { onResult(it.isSuccessful, it.exception?.localizedMessage) }
+    }
 
     private const val TAG = "FirebaseAuthManager"
     private val mutex = Mutex()

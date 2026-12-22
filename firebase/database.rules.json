@@ -1,5 +1,11 @@
 {
   "rules": {
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": false
+      }
+    },
     "teams": {
       "$teamCode": {
         ".read": "auth != null",
@@ -68,8 +74,8 @@
     "circuits": {
       ".read": "auth != null",
       "$circuitKey": {
-        ".write": "auth != null",
-        ".validate": "newData.hasChildren(['name', 'geojson']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('geojson').isString() && newData.child('geojson').val().length > 0"
+        ".write": "auth != null && ((!data.exists() && ((newData.child('ownerUid').val() == auth.uid && newData.child('official').val() != true) || root.child('admins').child(auth.uid).exists())) || (data.exists() && ((data.child('official').val() != true && data.child('ownerUid').val() == auth.uid) || root.child('admins').child(auth.uid).exists())))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['name', 'geojson', 'updatedAt']) && (!data.exists() ? (root.child('admins').child(auth.uid).exists() || newData.child('ownerUid').val() == auth.uid) : (root.child('admins').child(auth.uid).exists() || (newData.child('ownerUid').val() == data.child('ownerUid').val() && newData.child('official').val() == data.child('official').val()))))"
       }
     }
   }

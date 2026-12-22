@@ -32,7 +32,9 @@ data class Circuit(
     val pitOut: GatePoint? = null,
     val paddock: List<LatLon> = emptyList(),
     val centerline: List<LatLon> = emptyList(),
-    val centerlineAuto: Boolean = false
+    val centerlineAuto: Boolean = false,
+    val ownerUid: String? = null,
+    val official: Boolean = false
 ) {
     /** True if paddock area is defined (minimum 3 vertices). */
     val hasPaddock: Boolean get() = paddock.size >= 3

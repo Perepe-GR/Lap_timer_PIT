@@ -1,6 +1,7 @@
 (function () {
     const defaultWidth = 5;
     let map, layerGroup, dragLayer, centerlineLayer, circuitKey = null, circuitName = '', stage = 'FINISH', finish = null;
+    let originalMetadata = {};
     let sectors = [], pitIn = null, pitOut = null, paddock = [], centerline = [], pendingFinish = null, pendingCursor = null, selectedGate = null;
     let trackLeft = 4.5, trackRight = 4.5;
     const $ = id => document.getElementById(id);
@@ -63,6 +64,7 @@
     function open(key, data) {
         ensurePanel();
         circuitKey = key || null;
+        originalMetadata = data ? { ownerUid: data.ownerUid || null, ownerEmail: data.ownerEmail || null, official: data.official === true } : {};
         reset();
         if (data) {
             circuitName = data.name || '';
@@ -419,11 +421,22 @@
             const geometry = circuitJson();
             const ref = window.pitFirebaseDb.ref('circuits');
             const geojson = JSON.stringify(geometry);
+            const isEditing = Boolean(circuitKey && Object.keys(originalMetadata).length);
             const key = circuitKey || slugifyKey(geometry.nombre);
             if (!key) throw new Error('Circuit name must contain letters or numbers to create a Firebase key.');
             const target = ref.child(key);
             circuitKey = target.key;
-            await target.set({ name: geometry.nombre, sectorCount: geometry.sectores.length, signature: hash32(geojson), updatedAt: Date.now(), geojson });
+            const circuitData = {
+                name: geometry.nombre,
+                sectorCount: geometry.sectores.length,
+                signature: hash32(geojson),
+                updatedAt: Date.now(),
+                geojson,
+                ownerUid: isEditing ? originalMetadata.ownerUid : (window.currentUserUid || null),
+                ownerEmail: isEditing ? originalMetadata.ownerEmail : (window.currentUserEmail || null),
+                official: isEditing ? originalMetadata.official : false
+            };
+            await target.set(circuitData);
             alert('Circuit saved successfully.'); close();
         } catch (error) { alert('Could not save circuit: ' + error.message); }
     }
@@ -439,6 +452,11 @@
     }
     window.CircuitEditor = {
         openNew: () => open(null, null),
+        openClone: (key, data) => {
+            const copy = Object.assign({}, data || {});
+            copy.name = `${copy.name || key} (Copy)`;
+            open(null, copy);
+        },
         openEdit: async (key, data) => {
             try { const snap = await window.pitFirebaseDb.ref(`circuits/${key}`).once('value'); open(key, snap.val() || data); }
             catch (error) { alert('Could not load circuit: ' + error.message); }
