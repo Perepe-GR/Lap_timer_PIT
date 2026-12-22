@@ -21,7 +21,9 @@
         const sectors = listPoints(value.sectores);
         const path = line.length >= 3 ? line : (finish ? [finish, ...sectors, finish] : []);
         const pitIn = point(value.boxesEntrada), pitOut = point(value.boxesSalida);
-        return { path, centerline: line, finish, sectors, pitIn, pitOut, points: line.concat(finish ? [finish] : [], sectors, [pitIn, pitOut].filter(Boolean)) };
+        const pitLane = listPoints(value.pitLane || value.pitLanePoints || value.pitLanePath);
+        const pitPath = [pitIn, ...pitLane, pitOut].filter(Boolean);
+        return { path, centerline: line, finish, sectors, pitIn, pitOut, pitPath, points: line.concat(finish ? [finish] : [], sectors, pitPath) };
     }
     function resize() {
         const rect = canvas.getBoundingClientRect(), ratio = window.devicePixelRatio || 1;
@@ -30,7 +32,7 @@
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
         return { width: rect.width, height: rect.height };
     }
-    function computeViewportTransform(points, size) {
+    function computeViewportTransform(points, size, manualRad = 0) {
         const radians = Math.PI / 180, earthRadius = 6371000, pad = 24;
         const lat0 = points.reduce((sum, p) => sum + p.lat, 0) / points.length;
         const lon0 = points.reduce((sum, p) => sum + p.lon, 0) / points.length;
@@ -46,7 +48,11 @@
             const scale = Math.min((size.width - pad * 2) / (spanX || 1e-9), (size.height - pad * 2) / (spanY || 1e-9));
             if (scale > best.scale) best = { scale, rad, midX: (minX + maxX) / 2, midY: (minY + maxY) / 2, lat0, lon0, cosLat };
         }
-        return best;
+        const rad = best.rad + manualRad, cos = Math.cos(rad), sin = Math.sin(rad);
+        const rotated = local.map(p => ({ x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos }));
+        const minX = Math.min(...rotated.map(p => p.x)), maxX = Math.max(...rotated.map(p => p.x));
+        const minY = Math.min(...rotated.map(p => p.y)), maxY = Math.max(...rotated.map(p => p.y));
+        return { scale: Math.min((size.width - pad * 2) / (maxX - minX || 1e-9), (size.height - pad * 2) / (maxY - minY || 1e-9)), rad, midX: (minX + maxX) / 2, midY: (minY + maxY) / 2, lat0, lon0, cosLat };
     }
     function toScreen(lat, lon, transform, size) {
         const radians = Math.PI / 180, earthRadius = 6371000;
@@ -74,22 +80,24 @@
     function drawGate(pointValue, label, color, path, transform, size) {
         if (!pointValue) return;
         const frame = trackFrame(pointValue, path, transform, size), nx = -frame.ty, ny = frame.tx;
-        const half = label === 'FINISH' ? 10 : 8;
+        const isPitGate = label.startsWith('PIT '), half = label === 'FINISH' ? 14 : isPitGate ? 9 : 12;
         if (label === 'FINISH') {
-            const cell = 5, start = -half;
-            for (let row = 0; row < 2; row++) for (let col = 0; col < 4; col++) {
+            const cell = 28 / 4, rowHeight = 9 / 3, angle = Math.atan2(ny, nx);
+            ctx.save(); ctx.translate(frame.p.x, frame.p.y); ctx.rotate(angle);
+            ctx.fillStyle = '#0f172a'; ctx.fillRect(-14, -4.5, 28, 9);
+            for (let row = 0; row < 3; row++) for (let col = 0; col < 4; col++) {
                 ctx.fillStyle = (row + col) % 2 ? '#0f172a' : '#f8fafc';
-                const offset = start + col * cell;
-                ctx.save(); ctx.translate(frame.p.x + nx * offset, frame.p.y + ny * offset); ctx.rotate(Math.atan2(ny, nx));
-                ctx.fillRect(-cell / 2, -cell / 2 + row * cell, cell, cell); ctx.restore();
+                ctx.fillRect(-14 + col * cell, -4.5 + row * rowHeight, cell, rowHeight);
             }
+            ctx.strokeStyle = 'rgba(248,250,252,0.65)'; ctx.lineWidth = 0.7; ctx.strokeRect(-14, -4.5, 28, 9); ctx.restore();
             return;
         }
-        ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(frame.p.x - nx * half, frame.p.y - ny * half); ctx.lineTo(frame.p.x + nx * half, frame.p.y + ny * half); ctx.stroke();
+        ctx.strokeStyle = color; ctx.lineWidth = isPitGate ? 2.5 : 3; ctx.beginPath(); ctx.moveTo(frame.p.x - nx * half, frame.p.y - ny * half); ctx.lineTo(frame.p.x + nx * half, frame.p.y + ny * half); ctx.stroke();
         const side = pointValue.heading == null ? 1 : Math.sign(Math.cos(pointValue.heading * Math.PI / 180) * nx + Math.sin(pointValue.heading * Math.PI / 180) * ny) || 1;
-        const x = frame.p.x + nx * side * 16, y = frame.p.y + ny * side * 16;
-        ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        const width = ctx.measureText(label).width + 10; ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.roundRect(x - width / 2, y - 7, width, 14, 7); ctx.fill();
+        const x = frame.p.x + nx * side * (isPitGate ? 16 : 22), y = frame.p.y + ny * side * (isPitGate ? 16 : 22);
+        ctx.font = isPitGate ? 'bold 8px monospace' : 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const height = isPitGate ? 12 : 20, width = ctx.measureText(label).width + (isPitGate ? 8 : 14); ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.roundRect(x - width / 2, y - height / 2, width, height, height / 2); ctx.fill();
+        ctx.strokeStyle = color; ctx.lineWidth = isPitGate ? 1 : 1.5; ctx.stroke();
         ctx.fillStyle = color; ctx.fillText(label, x, y); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
     }
     function draw() {
@@ -100,8 +108,9 @@
         if (!geo || geo.path.length < 2) { ctx.fillStyle = '#94a3b8'; ctx.font = '13px monospace'; ctx.fillText('Select a circuit with track geometry', 16, 28); return; }
         const activePoints = geo.points;
         if (!activePoints.length) return;
-        if (!state.viewport || state.viewport.geo !== geo || state.viewport.width !== size.width || state.viewport.height !== size.height) {
-            state.viewport = { geo, width: size.width, height: size.height, transform: computeViewportTransform(activePoints, size) };
+        if (!state.viewport || state.viewport.geo !== geo || state.viewport.width !== size.width || state.viewport.height !== size.height || state.viewport.rotation !== rotationFor(state.slug)) {
+            const rotation = rotationFor(state.slug);
+            state.viewport = { geo, width: size.width, height: size.height, rotation, transform: computeViewportTransform(activePoints, size, rotation * Math.PI / 180) };
         }
         const transform = state.viewport.transform;
         const path = geo.path.map(p => toScreen(p.lat, p.lon, transform, size));
@@ -116,10 +125,11 @@
         }
         drawGate(geo.finish, 'FINISH', '#f8fafc', geo.centerline, transform, size);
         geo.sectors.forEach((p, i) => drawGate(p, `S${i + 1}`, sectorColors[Math.min(2, i)], geo.centerline, transform, size));
-        if (geo.pitIn && geo.pitOut) {
-            const p1 = toScreen(geo.pitIn.lat, geo.pitIn.lon, transform, size), p2 = toScreen(geo.pitOut.lat, geo.pitOut.lon, transform, size);
-            ctx.strokeStyle = colors.blue; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke(); ctx.setLineDash([]);
-            ctx.fillStyle = colors.blue; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center'; ctx.fillText('PIT', (p1.x + p2.x) / 2, (p1.y + p2.y) / 2 - 6); ctx.textAlign = 'start';
+        if (geo.pitPath.length >= 2) {
+            const pitPoints = geo.pitPath.map(p => toScreen(p.lat, p.lon, transform, size));
+            ctx.strokeStyle = colors.blue; ctx.lineWidth = 3; ctx.setLineDash([7, 5]); ctx.beginPath(); pitPoints.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); ctx.setLineDash([]);
+            drawGate(geo.pitIn, 'PIT IN', colors.blue, geo.centerline, transform, size);
+            drawGate(geo.pitOut, 'PIT OUT', colors.blue, geo.centerline, transform, size);
         }
         const occupied = [];
         state.cars.forEach(car => {
@@ -131,20 +141,30 @@
             const selected = String(car.car) === String(state.selected) || String(car.driver) === String(state.selected);
             const generic = !car.driver || /^(driver|car|vehicle|unknown)$/i.test(String(car.driver));
             const shortCode = (generic ? String(car.car) : String(car.driver)).trim().toUpperCase().slice(0, 3) || 'CAR';
-            ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.y, 16, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = selected ? '#ffffff' : '#0f172a'; ctx.lineWidth = 2; ctx.stroke();
-            ctx.fillStyle = '#0f172a'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(shortCode, p.x, p.y + 0.5);
-            const label = !stale && car.inPit ? 'PIT' : `${car.speed} km/h`;
-            ctx.font = 'bold 9px monospace'; const labelWidth = ctx.measureText(label).width + 10;
-            let labelY = p.y + 21;
-            while (occupied.some(item => Math.abs(item.x - p.x) < (item.width + labelWidth) / 2 + 4 && Math.abs(item.y - labelY) < 14)) labelY += 14;
+            ctx.fillStyle = '#0f172a'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(shortCode, p.x, p.y + 0.5);
+            const lap = car.lap == null || car.lap === '' ? '--' : `L${car.lap}`;
+            const deltaText = Number.isFinite(car.delta) ? ` · ${car.delta >= 0 ? '+' : ''}${car.delta.toFixed(2)}s` : '';
+            const secondLine = !stale && car.inPit ? 'PIT STOP' : `${lap}${deltaText}`;
+            ctx.font = 'bold 10px monospace';
+            const firstLine = `${car.speed} km/h`, labelWidth = Math.max(ctx.measureText(firstLine).width, ctx.measureText(secondLine).width) + 14;
+            let labelY = p.y + 37;
+            while (occupied.some(item => Math.abs(item.x - p.x) < (item.width + labelWidth) / 2 + 4 && Math.abs(item.y - labelY) < 24)) labelY += 24;
             occupied.push({ x: p.x, y: labelY, width: labelWidth });
-            ctx.fillStyle = 'rgba(15,23,42,0.88)'; ctx.beginPath(); ctx.roundRect(p.x - labelWidth / 2, labelY - 7, labelWidth, 14, 7); ctx.fill();
-            ctx.fillStyle = '#e2e8f0'; ctx.fillText(label, p.x, labelY); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+            ctx.fillStyle = 'rgba(15,23,42,0.94)'; ctx.beginPath(); ctx.roundRect(p.x - labelWidth / 2, labelY - 15, labelWidth, 30, 7); ctx.fill();
+            ctx.strokeStyle = '#334155'; ctx.lineWidth = 1; ctx.stroke();
+            ctx.fillStyle = '#e2e8f0'; ctx.fillText(firstLine, p.x, labelY - 6);
+            ctx.fillStyle = car.inPit ? colors.amber : Number.isFinite(car.delta) && car.delta > 0 ? '#f87171' : colors.green;
+            ctx.fillText(secondLine, p.x, labelY + 7); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
         });
         if ([...state.cars.values()].some(car => car.target && Date.now() - car.changed < 900)) state.frame = requestAnimationFrame(draw);
     }
     function ensureLoop() { if (!state.frame) state.frame = requestAnimationFrame(draw); }
+    function rotationFor(slug) {
+        if (!slug) return 0;
+        try { return ((Number(localStorage.getItem(`liveTrackRotation_${slug}`)) || 0) % 360 + 360) % 360; } catch (_) { return 0; }
+    }
     function normalizeCircuit(value) {
         if (!value || typeof value !== 'string') return '';
         const normalized = slugify(value);
@@ -177,6 +197,15 @@
                 if (!hidden) draw();
             };
         }
+        const rotate = document.getElementById('liveTrackRotate');
+        if (rotate && !rotate.dataset.bound) {
+            rotate.dataset.bound = 'true'; rotate.onclick = () => {
+                if (!state.slug) return;
+                const next = (rotationFor(state.slug) + 90) % 360;
+                try { localStorage.setItem(`liveTrackRotation_${state.slug}`, String(next)); } catch (_) {}
+                state.viewport = null; draw();
+            };
+        }
     }
     function update(liveData, db) {
         state.db = db; setupSelector();
@@ -200,7 +229,9 @@
             if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
             current.add(id);
             const car = state.cars.get(id), target = { lat, lon };
-            state.cars.set(id, { from: car?.target || target, target, changed: now, timestamp: Number(value.timestamp || value.t || now), car: value.car || value.carName || id, driver: value.driver || value.driverName || 'Driver', speed: Math.round(Number(value.kmh ?? value.speed ?? 0)), inPit: value.inPit === true });
+            const rawDelta = value.delta ?? value.deltaSec ?? value.deltaSeconds;
+            const deltaValue = rawDelta == null || rawDelta === '' ? NaN : Number(rawDelta);
+            state.cars.set(id, { from: car?.target || target, target, changed: now, timestamp: Number(value.timestamp || value.t || now), car: value.car || value.carName || id, driver: value.driver || value.driverName || 'Driver', speed: Math.round(Number(value.kmh ?? value.speed ?? 0)), lap: value.lap ?? value.currentLap ?? null, delta: Number.isFinite(deltaValue) ? deltaValue : null, inPit: value.inPit === true });
         });
         state.cars.forEach((_, id) => { if (!current.has(id)) state.cars.delete(id); });
         draw(); ensureLoop();
