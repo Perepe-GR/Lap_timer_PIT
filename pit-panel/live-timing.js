@@ -79,7 +79,7 @@
                     for (let i = 0; i < nSectors; i++) {
                         let spVal = (t.splits && t.splits[i] && t.splits[i] > 0) ? formatMs(t.splits[i]) : '--.--';
                         let isCompleted = (t.splits && t.splits[i] && t.splits[i] > 0);
-                        sectorHtml += `<span class="bg-slate-900 px-1.5 py-0.5 rounded border ${isCompleted ? 'border-emerald-700 text-emerald-300' : 'border-slate-700 text-slate-500'} inline-block my-0.5" title="S${i+1}">S${i+1}: ${spVal}</span> `;
+                        sectorHtml += `<span class="bg-slate-900 px-1.5 py-0.5 rounded border ${isCompleted ? 'border-emerald-700 text-emerald-300' : 'border-slate-700 text-slate-500'} inline-block my-0.5" title="S${i+1}">S${i+1}: ${escapeHtml(spVal)}</span> `;
                     }
 
                     let pilotInfo = (window.teamPilotsData && (window.teamPilotsData[carId] || window.teamPilotsData[driverName])) || {};
@@ -91,14 +91,14 @@
 
                     tr.innerHTML = `
                         <td class="p-3">
-                            <div class="font-bold text-white">${carName}</div>
-                            <div class="text-xs text-slate-400">${driverName}</div>
+                            <div class="font-bold text-white">${escapeHtml(carName)}</div>
+                            <div class="text-xs text-slate-400">${escapeHtml(driverName)}</div>
                         </td>
-                        <td class="p-3 text-center font-bold text-amber-400 font-mono">${lap}</td>
-                        <td class="p-3 text-center font-mono text-slate-200">${speed} <span class="text-xs text-slate-500">km/h</span></td>
-                        <td class="p-3 text-center font-mono text-slate-300">${battery}</td>
-                        <td class="p-3 text-right font-mono text-emerald-400 font-semibold">${lastLap}</td>
-                        <td class="p-3 text-right font-mono text-purple-400 font-bold">${bestLap}</td>
+                        <td class="p-3 text-center font-bold text-amber-400 font-mono">${escapeHtml(lap)}</td>
+                        <td class="p-3 text-center font-mono text-slate-200">${escapeHtml(speed)} <span class="text-xs text-slate-500">km/h</span></td>
+                        <td class="p-3 text-center font-mono text-slate-300">${escapeHtml(battery)}</td>
+                        <td class="p-3 text-right font-mono text-emerald-400 font-semibold">${escapeHtml(lastLap)}</td>
+                        <td class="p-3 text-right font-mono text-purple-400 font-bold">${escapeHtml(bestLap)}</td>
                         <td class="p-3 text-center font-mono text-xs text-slate-300">
                             ${sectorHtml}
                         </td>
@@ -122,12 +122,12 @@
                                 <div class="space-y-3">
                                     <div class="flex justify-between items-center">
                                         <h4 class="font-bold text-sky-400 text-sm flex items-center gap-2">
-                                            <span>📈 Session Lap History · ${carName}</span>
+                                            <span>📈 Session Lap History · ${escapeHtml(carName)}</span>
                                         </h4>
                                         <span class="text-xs text-slate-400 italic">Click row again to collapse</span>
                                     </div>
-                                    <div id="history-content-${nextRowId}" class="max-h-[1650px] overflow-y-auto rounded-lg border border-slate-800 bg-slate-900/60 p-2">
-                                        <p class="text-slate-500 text-xs italic text-center py-2">Loading session laps from Firebase (/laps/${carName})...</p>
+                                    <div id="history-content-${escapeHtml(nextRowId)}" class="max-h-[1650px] overflow-y-auto rounded-lg border border-slate-800 bg-slate-900/60 p-2">
+                                        <p class="text-slate-500 text-xs italic text-center py-2">Loading session laps from Firebase (/laps/${escapeHtml(carName)})...</p>
                                     </div>
                                 </div>
                             </td>
@@ -156,7 +156,7 @@
                             window.renderedLapCounts[nextRowId] = currentCount;
 
                             if (currentCount === 0) {
-                                contentDiv.innerHTML = `<p class="text-slate-500 text-xs italic text-center py-2">No completed laps recorded yet for ${carName}. (Negative Test: Ready)</p>`;
+                                contentDiv.innerHTML = `<p class="text-slate-500 text-xs italic text-center py-2">No completed laps recorded yet for ${escapeHtml(carName)}. (Negative Test: Ready)</p>`;
                                 return;
                             }
 
@@ -196,17 +196,17 @@
                                 const row = document.createElement('tr');
                                 row.className = 'hover:bg-slate-800/50';
                                 row.innerHTML = `
-                                    <td class="p-2 text-center font-bold text-amber-400">${lapNum}</td>
-                                    <td class="p-2 text-right font-bold text-emerald-400">${lapTime}</td>
-                                    <td class="p-2 text-center text-slate-300 font-sans">${driver}</td>
-                                    <td class="p-2 text-center text-slate-400 text-xs">${sectorsText}</td>
+                                    <td class="p-2 text-center font-bold text-amber-400">${escapeHtml(lapNum)}</td>
+                                    <td class="p-2 text-right font-bold text-emerald-400">${escapeHtml(lapTime)}</td>
+                                    <td class="p-2 text-center text-slate-300 font-sans">${escapeHtml(driver)}</td>
+                                    <td class="p-2 text-center text-slate-400 text-xs">${escapeHtml(sectorsText)}</td>
                                 `;
                                 tBody.appendChild(row);
                             });
                         }).catch(err => {
                             const contentDiv = document.getElementById(`history-content-${nextRowId}`);
                             if (contentDiv) {
-                                contentDiv.innerHTML = `<p class="text-red-400 text-xs italic text-center py-2">Error loading lap history: ${err.message}</p>`;
+                                contentDiv.innerHTML = `<p class="text-red-400 text-xs italic text-center py-2">Error loading lap history: ${escapeHtml(err.message)}</p>`;
                             }
                         });
                     }

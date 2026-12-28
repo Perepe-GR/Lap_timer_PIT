@@ -4,6 +4,7 @@
 - **Zero bundlers:** Pure HTML5 + Tailwind CSS + Vanilla ES6 JS modules (compatible with GitHub Pages and legacy pit tablets).
 - **`index.html` (Structure only):** Must contain only semantic HTML markup, Tailwind utility classes, and `<script src="...">` imports. Zero inline `<script>` logic blocks (> 15 lines) or inline `style=""` attributes.
 - **Modular JS boundaries (Single Responsibility):**
+  - `panel-render.js`: Shared render helpers (`escapeHtml`, pending requests, accepted roster, circuit card preview); loaded first so every module can reuse them.
   - `app-core.js`: Firebase initialization, room/PIN auth, and root `/rooms/{roomCode}/` listeners.
   - `live-timing.js`: Live timing table rendering, stint alerts, driver messaging, and lap log.
   - `live-map.js`: Vector `<canvas>` live track blueprint and vehicle badges.
