@@ -1,70 +1,115 @@
-﻿package com.ejemplo.laptimer
+package com.ejemplo.laptimer
 
-import kotlin.math.max
+import android.graphics.Canvas
+import android.graphics.DashPathEffect
+import android.graphics.Paint
+import android.graphics.PointF
+import android.graphics.Typeface
 
-import android.graphics.*
-
+/**
+ * Draws the map from a cached [TrackMapProjection]: one cached Path per sector, the last/active
+ * trails, the gate lines and the driver marker. Gate S{i+1} uses the colour of sector i, so every
+ * line matches the segment arriving at it.
+ */
 internal object TrackMapRenderer {
-    private val cyan = ThemeColors.cyan
-    private val amber = ThemeColors.amber
-    private val purple = ThemeColors.purpleSoft
-    private val lime = ThemeColors.lime
-    private val colors = intArrayOf(cyan, amber, purple)
 
-    fun draw(canvas: Canvas, c: Circuit, projection: TrackMapProjection, base: List<Pt>, lap: List<Pt>, current: List<Pt>,
-             position: Pt?, kinds: List<MarkKind?>, marks: List<SectorMark?>, density: Float, driver: String) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE; textAlign = Paint.Align.CENTER; textSize = 10f * density }
-        fun map(points: List<Pt>) = points.map { projection.toScreen(it.y.toDouble(), it.x.toDouble(), PointF()) }
-        if (c.hasPaddock) {
-            val path = Path(); c.paddock.forEachIndexed { i, p -> val q = projection.toScreen(p.lat, p.lon, PointF()); if (i == 0) path.moveTo(q.x, q.y) else path.lineTo(q.x, q.y) }
-            path.close(); paint.color = ThemeColors.paddockMapFill; paint.style = Paint.Style.FILL; canvas.drawPath(path, paint)
+    fun draw(canvas: Canvas, proj: TrackMapProjection, c: Circuit, lap: List<Pt>, current: List<Pt>,
+             marker: LatLon?, kinds: List<MarkKind?>, marks: List<SectorMark?>, density: Float, driver: String) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         }
-        val track = if (lap.size > 1) lap else base
-        stroke(canvas, map(track), paint, ThemeColors.trackBase, 8f * density)
-        for (i in 1 until track.size) {
-            paint.color = if (lap.size > 1) markColor(kinds.getOrNull(track[i].s)) else colors[(i * 3 / track.size.coerceAtLeast(1)).coerceIn(0, 2)]
-            paint.strokeWidth = 3.5f * density
-            val p = map(track.subList(i - 1, i + 1)); canvas.drawLine(p[0].x, p[0].y, p[1].x, p[1].y, paint)
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.MONOSPACE; textAlign = Paint.Align.CENTER; textSize = 10f * density
         }
-        for (i in 1 until current.size) {
-            paint.color = markColor(marks.getOrNull(current[i].s)?.kind); paint.strokeWidth = 2.5f * density
-            val p = map(current.subList(i - 1, i + 1)); canvas.drawLine(p[0].x, p[0].y, p[1].x, p[1].y, paint)
+        val palette = TrackMapPalette.sectorColors(proj.sectorPaths.size)
+        proj.paddockPath?.let {
+            paint.style = Paint.Style.FILL; paint.color = ThemeColors.paddockMapFill; canvas.drawPath(it, paint)
         }
-        gate(canvas, c, c.finish, "FINISH", ThemeColors.white, projection, paint, text, density, true)
-        c.sectors.forEachIndexed { i, gate -> gate(canvas, c, gate, "S${i + 1}", colors[i.coerceAtMost(2)], projection, paint, text, density) }
-        if (c.hasPitLane) {
-            val a = projection.toScreen(c.pitIn!!.lat, c.pitIn.lon, PointF()); val b = projection.toScreen(c.pitOut!!.lat, c.pitOut.lon, PointF())
-            paint.color = cyan; paint.strokeWidth = 2.5f * density; paint.pathEffect = DashPathEffect(floatArrayOf(7f * density, 5f * density), 0f); canvas.drawLine(a.x, a.y, b.x, b.y, paint); paint.pathEffect = null
-            gate(canvas, c, c.pitIn, "PIT IN", cyan, projection, paint, text, density); gate(canvas, c, c.pitOut, "PIT OUT", cyan, projection, paint, text, density)
+        paint.style = Paint.Style.STROKE
+        paint.color = ThemeColors.trackBase; paint.strokeWidth = 8f * density
+        canvas.drawPath(proj.basePath, paint)
+        paint.strokeWidth = 3.5f * density
+        proj.sectorPaths.forEachIndexed { i, path ->
+            paint.color = palette[i % palette.size]; canvas.drawPath(path, paint)
         }
-        position?.let {
-            val p = projection.toScreen(it.y.toDouble(), it.x.toDouble(), PointF()); val color = if (c.inPaddock(it.y.toDouble(), it.x.toDouble())) amber else lime
-            paint.style = Paint.Style.FILL; paint.color = color; canvas.drawCircle(p.x, p.y, 12f * density, paint)
-            paint.color = ThemeColors.onAccent; paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f * density; canvas.drawCircle(p.x, p.y, 12f * density, paint)
-            paint.style = Paint.Style.FILL; text.color = ThemeColors.onAccent; text.textSize = 8f * density; canvas.drawText(driver.take(3).uppercase(), p.x, p.y + 3f * density, text)
+        if (lap.size > 1) {
+            drawTrail(canvas, proj, lap, { i -> TrackMapPalette.trailColor(kinds.getOrNull(lap[i].s)) }, 3.5f * density, paint)
+        }
+        if (current.size > 1) {
+            drawTrail(canvas, proj, current, { i -> TrackMapPalette.trailColor(marks.getOrNull(current[i].s)?.kind) }, 2.5f * density, paint)
+        }
+        gate(canvas, proj.finish, "FINISH", ThemeColors.white, paint, text, density, true)
+        proj.sectorGates.forEachIndexed { i, g ->
+            gate(canvas, g, "S${i + 1}", palette[i % palette.size], paint, text, density)
+        }
+        val pitIn = proj.pitIn; val pitOut = proj.pitOut
+        if (c.hasPitLane && pitIn != null && pitOut != null) {
+            paint.color = ThemeColors.cyan; paint.strokeWidth = 2.5f * density
+            paint.pathEffect = DashPathEffect(floatArrayOf(7f * density, 5f * density), 0f)
+            canvas.drawLine(pitIn.x, pitIn.y, pitOut.x, pitOut.y, paint)
+            paint.pathEffect = null
+            gate(canvas, pitIn, "PIT IN", ThemeColors.cyan, paint, text, density)
+            gate(canvas, pitOut, "PIT OUT", ThemeColors.cyan, paint, text, density)
+        }
+        marker?.let { drawMarker(canvas, proj, c, it, driver, paint, text, density) }
+    }
+
+    /** Projects the trail once into a reused buffer; Pt.s comes from sectorIndexForPoint(). */
+    private fun drawTrail(canvas: Canvas, proj: TrackMapProjection, pts: List<Pt>, colorOf: (Int) -> Int,
+                          width: Float, paint: Paint) {
+        val n = pts.size
+        if (n < 2) return
+        val buf = proj.screenBuffer(n * 2)
+        val tmp = PointF()
+        for (i in 0 until n) {
+            proj.toScreen(pts[i].y.toDouble(), pts[i].x.toDouble(), tmp)
+            buf[i * 2] = tmp.x; buf[i * 2 + 1] = tmp.y
+        }
+        val path = proj.trailPath
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = width
+        for (color in TrackMapPalette.trailColors()) {
+            path.reset(); var open = false; var used = false
+            for (i in 1 until n) {
+                if (colorOf(i) != color) { open = false; continue }
+                if (!open) { path.moveTo(buf[(i - 1) * 2], buf[(i - 1) * 2 + 1]); open = true; used = true }
+                path.lineTo(buf[i * 2], buf[i * 2 + 1])
+            }
+            if (used) { paint.color = color; canvas.drawPath(path, paint) }
         }
     }
 
-    private fun gate(canvas: Canvas, c: Circuit, gate: GatePoint, label: String, color: Int, projection: TrackMapProjection,
-                     paint: Paint, text: Paint, d: Float, finish: Boolean = false) {
-        val (t, p) = projection.tangent(gate.lat, gate.lon, gate.headingDeg); val nx = -t.y; val ny = t.x
-        val half = max(gate.leftM, gate.rightM).toFloat().coerceAtMost(if (finish) 18f else 14f) * d
+    private fun gate(canvas: Canvas, g: GateScreen, label: String, color: Int, paint: Paint, text: Paint,
+                     d: Float, finish: Boolean = false) {
+        val half = g.halfM.coerceAtMost(if (finish) 18f else 14f) * d
+        val ax = g.x - g.nx * half; val ay = g.y - g.ny * half
+        val bx = g.x + g.nx * half; val by = g.y + g.ny * half
         paint.style = Paint.Style.STROKE; paint.strokeWidth = (if (finish) 4f else 2f) * d
         if (finish) {
-            paint.color = ThemeColors.trackBase; canvas.drawLine(p.x - nx * half, p.y - ny * half, p.x + nx * half, p.y + ny * half, paint)
-            for (i in 0..7) { paint.color = if (i % 2 == 0) ThemeColors.white else ThemeColors.onAccent; val x = p.x + nx * (i - 3.5f) * 3f * d; val y = p.y + ny * (i - 3.5f) * 3f * d; canvas.drawCircle(x, y, 1.5f * d, paint) }
+            paint.color = ThemeColors.trackBase; canvas.drawLine(ax, ay, bx, by, paint)
+            for (i in 0..7) {
+                paint.color = if (i % 2 == 0) ThemeColors.white else ThemeColors.onAccent
+                val x = g.x + g.nx * (i - 3.5f) * 3f * d; val y = g.y + g.ny * (i - 3.5f) * 3f * d
+                canvas.drawCircle(x, y, 1.5f * d, paint)
+            }
         } else {
-            paint.color = color; canvas.drawLine(p.x - nx * half, p.y - ny * half, p.x + nx * half, p.y + ny * half, paint)
-            paint.style = Paint.Style.FILL; paint.color = ThemeColors.trackBase; val x = p.x + nx * 19f * d; val y = p.y + ny * 19f * d
-            val w = text.measureText(label) + 12f * d; canvas.drawRoundRect(x - w / 2, y - 8f * d, x + w / 2, y + 8f * d, 8f * d, 8f * d, paint)
+            paint.color = color; canvas.drawLine(ax, ay, bx, by, paint)
+            paint.style = Paint.Style.FILL; paint.color = ThemeColors.trackBase
+            val x = g.x + g.nx * 19f * d; val y = g.y + g.ny * 19f * d
+            val w = text.measureText(label) + 12f * d
+            canvas.drawRoundRect(x - w / 2, y - 8f * d, x + w / 2, y + 8f * d, 8f * d, 8f * d, paint)
             text.color = color; canvas.drawText(label, x, y + 3f * d, text)
         }
     }
-    private fun stroke(canvas: Canvas, points: List<PointF>, paint: Paint, color: Int, width: Float) {
-        if (points.size < 2) return
-        val path = Path(); points.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
-        paint.style = Paint.Style.STROKE; paint.color = color; paint.strokeWidth = width; canvas.drawPath(path, paint)
+
+    private fun drawMarker(canvas: Canvas, proj: TrackMapProjection, c: Circuit, marker: LatLon, driver: String,
+                           paint: Paint, text: Paint, d: Float) {
+        val p = proj.toScreen(marker.lat, marker.lon, PointF())
+        val color = if (c.inPaddock(marker.lat, marker.lon)) ThemeColors.amber else ThemeColors.lime
+        paint.style = Paint.Style.FILL; paint.color = color
+        canvas.drawCircle(p.x, p.y, 12f * d, paint)
+        paint.color = ThemeColors.onAccent; paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f * d
+        canvas.drawCircle(p.x, p.y, 12f * d, paint)
+        paint.style = Paint.Style.FILL; text.color = ThemeColors.onAccent; text.textSize = 8f * d
+        canvas.drawText(driver.take(3).uppercase(), p.x, p.y + 3f * d, text)
     }
-    private fun markColor(kind: MarkKind?) = when (kind) { MarkKind.PURPLE -> purple; MarkKind.GREEN -> lime; MarkKind.YELLOW -> amber; else -> ThemeColors.cyan }
 }
