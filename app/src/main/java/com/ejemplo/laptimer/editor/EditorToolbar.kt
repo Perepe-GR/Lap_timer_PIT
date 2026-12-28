@@ -1,6 +1,5 @@
 package com.ejemplo.laptimer.editor
 
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -10,6 +9,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.ejemplo.laptimer.ThemeColors
 import com.ejemplo.laptimer.ThemeManager
 
 class EditorToolbar(
@@ -31,7 +31,7 @@ class EditorToolbar(
         panel = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(4), dp(5), dp(4), dp(5))
-            setBackgroundColor(0xCC0B0D10.toInt())
+            setBackgroundColor(ThemeColors.panelScrim)
         }
         val tools = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
         listOf("FINISH" to EditorMode.FINISH_POS, "SECTOR" to EditorMode.SECTOR_POS,
@@ -108,7 +108,7 @@ class EditorToolbar(
 
     private fun style(view: TextView, active: Boolean) {
         val primary = view.tag == "primary"
-        view.setTextColor(if (primary || active) Color.BLACK else theme.text)
+        view.setTextColor(if (primary || active) theme.bg else theme.text)
         view.background = GradientDrawable().apply {
             setColor(if (primary || active) theme.accent else theme.cardBg)
             cornerRadius = dp(12).toFloat()

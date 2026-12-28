@@ -1,7 +1,6 @@
 package com.ejemplo.laptimer.logic
 
 import android.content.Intent
-import android.graphics.Color
 import android.view.View
 import androidx.appcompat.app.AlertDialog
 import com.ejemplo.laptimer.*
@@ -150,13 +149,13 @@ fun MainActivity.showLapSummary(r: LapResult) {
     val d = r.deltaMs
     if (r.kind != 0) {
         bindings.txtSumDelta.text = "—"
-        bindings.txtSumDelta.setTextColor(Color.parseColor("#9AA3AE"))
+        bindings.txtSumDelta.setTextColor(ThemeColors.muted)
     } else if (d == null) {
         bindings.txtSumDelta.text = "FIRST LAP"
-        bindings.txtSumDelta.setTextColor(Color.parseColor("#9AA3AE"))
+        bindings.txtSumDelta.setTextColor(ThemeColors.muted)
     } else {
         bindings.txtSumDelta.text = String.format(Locale.US, "%+.3f", d / 1000.0)
-        bindings.txtSumDelta.setTextColor(if (d <= 0L) COL_GREEN else Color.parseColor("#EF4444"))
+        bindings.txtSumDelta.setTextColor(if (d <= 0L) COL_GREEN else ThemeColors.danger)
     }
     renderChips(bindings.chipsRowSum, r.marks, r.marks.size, 20f)
     if (settings.isEndurance()) {

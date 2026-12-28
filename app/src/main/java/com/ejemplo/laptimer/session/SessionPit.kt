@@ -1,6 +1,5 @@
 package com.ejemplo.laptimer.session
 
-import android.graphics.Color
 import android.view.View
 import com.ejemplo.laptimer.*
 import com.ejemplo.laptimer.firebase.*
@@ -49,13 +48,13 @@ fun MainActivity.updatePitOverlay() {
 
     // Background color: Green if minimum compliance met, flashing YELLOW (pampalluga) if waiting for min pit time
     val colBg = when {
-        inPad -> Color.parseColor("#7E22CE")
-        ok -> Color.parseColor("#16A34A") // Solid green when min pit time met
-        else -> if (pitBlinkOn) Color.parseColor("#FACC15") else Color.parseColor("#CA8A04") // Flashing warning yellow!
+        inPad -> ThemeColors.purpleDeep
+        ok -> ThemeColors.success // Solid green when min pit time met
+        else -> if (pitBlinkOn) ThemeColors.warning else ThemeColors.warningDark // Flashing warning yellow!
     }
     bindings.pitOverlay.setBackgroundColor(colBg)
 
-    val textColor = if (!inPad && !ok) Color.parseColor("#0B0D10") else Color.WHITE
+    val textColor = if (!inPad && !ok) ThemeColors.onAccent else ThemeColors.white
     bindings.txtPitTitle.setTextColor(textColor)
     bindings.txtPitCount.setTextColor(textColor)
 
@@ -65,7 +64,7 @@ fun MainActivity.updatePitOverlay() {
     if (min > 0) {
         bindings.txtPitSub.visibility = View.VISIBLE
         bindings.txtPitSub.text = if (ok) "MINIMUM PIT TIME MET ($min s)" else "MANDATORY MINIMUM: $min s"
-        bindings.txtPitSub.setTextColor(if (ok) Color.WHITE else Color.parseColor("#141413"))
+        bindings.txtPitSub.setTextColor(if (ok) ThemeColors.white else ThemeColors.textOnLight)
     } else {
         bindings.txtPitSub.visibility = View.GONE
     }

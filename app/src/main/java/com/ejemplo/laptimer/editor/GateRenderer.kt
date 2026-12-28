@@ -3,7 +3,6 @@ package com.ejemplo.laptimer.editor
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
@@ -15,6 +14,7 @@ import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polyline
 import com.ejemplo.laptimer.GatePoint
 import com.ejemplo.laptimer.LocalFrame
+import com.ejemplo.laptimer.ThemeColors
 
 class GateRenderer(
     private val context: Context,
@@ -57,7 +57,7 @@ class GateRenderer(
         addLine(
             GeoPoint(g.lat, g.lon),
             GeoPoint(f.lat(30.0 * dy), f.lon(30.0 * dx)),
-            if (isSel) Color.WHITE else 0xFFB8C0CC.toInt(), 3f * density
+            if (isSel) ThemeColors.white else ThemeColors.gateIdle, 3f * density
         )
 
         val m = Marker(map)
@@ -116,9 +116,9 @@ class GateRenderer(
         val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.color = if (isSelected) Color.WHITE else accent
+        p.color = if (isSelected) ThemeColors.white else accent
         c.drawCircle(s / 2f, s / 2f, s / 2f, p)
-        p.color = 0xFF0B0D10.toInt()
+        p.color = ThemeColors.onAccent
         c.drawCircle(s / 2f, s / 2f, s / 2f - 3f * density, p)
         p.color = accent
         p.textSize = s * 0.5f
@@ -135,7 +135,7 @@ class GateRenderer(
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.color = accent
         c.drawCircle(s / 2f, s / 2f, s / 2f, p)
-        p.color = Color.WHITE
+        p.color = ThemeColors.white
         c.drawCircle(s / 2f, s / 2f, s / 2f - 4f * density, p)
         return BitmapDrawable(context.resources, bmp)
     }

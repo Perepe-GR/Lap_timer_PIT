@@ -21,7 +21,7 @@ class LineChartView @JvmOverloads constructor(
     private var xUnit = " m"
     private val d = resources.displayMetrics.density
     private val axis = Paint().apply {
-        color = 0xFF3A424C.toInt()
+        color = ThemeColors.chartAxis
         strokeWidth = 1f * d
     }
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -30,7 +30,7 @@ class LineChartView @JvmOverloads constructor(
         strokeJoin = Paint.Join.ROUND
     }
     private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF9AA3AE.toInt()
+        color = ThemeColors.muted
         textSize = 11f * d
     }
 

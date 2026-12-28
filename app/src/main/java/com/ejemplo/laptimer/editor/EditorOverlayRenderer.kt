@@ -1,6 +1,5 @@
 package com.ejemplo.laptimer.editor
 
-import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -13,6 +12,7 @@ import org.osmdroid.views.overlay.Polyline
 import com.ejemplo.laptimer.GatePoint
 import com.ejemplo.laptimer.LatLon
 import com.ejemplo.laptimer.LocalFrame
+import com.ejemplo.laptimer.ThemeColors
 
 /** Draws circuit geometry overlays independently from the activity lifecycle. */
 class EditorOverlayRenderer(
@@ -40,9 +40,9 @@ class EditorOverlayRenderer(
         val left = GeoPoint(frame.lat(Math.cos(heading) * gate.leftM), frame.lon(-Math.sin(heading) * gate.leftM))
         val right = GeoPoint(frame.lat(-Math.cos(heading) * gate.rightM), frame.lon(Math.sin(heading) * gate.rightM))
         if (finish) {
-            line(listOf(left, right), 0xFF34D399.toInt(), 11f)
-            line(listOf(left, right), Color.BLACK, 7f)
-            line(listOf(left, right), Color.WHITE, 5f, true)
+            line(listOf(left, right), ThemeColors.teal, 11f)
+            line(listOf(left, right), ThemeColors.onAccent, 7f)
+            line(listOf(left, right), ThemeColors.white, 5f, true)
         } else line(listOf(left, right), color, 4f)
         val marker = Marker(map).apply {
             position = GeoPoint(gate.lat, gate.lon)
@@ -67,19 +67,19 @@ class EditorOverlayRenderer(
 
     private fun gateIcon(label: String, color: Int): android.graphics.drawable.Drawable {
         val text = when (label) { "FINISH" -> "F"; "PIT IN" -> "IN"; "PIT OUT" -> "OUT"; else -> label }
-        return icon(text, 32, Color.BLACK, color, 8f)
+        return icon(text, 32, ThemeColors.onAccent, color, 8f)
     }
 
     fun drawGates() {
         viewModel.points.forEachIndexed { index, gate ->
-            if (index == 0) drawGate(gate, "FINISH", 0xFF34D399.toInt(), true)
-            else drawGate(gate, "S$index", 0xFFFBBF24.toInt())
+            if (index == 0) drawGate(gate, "FINISH", ThemeColors.teal, true)
+            else drawGate(gate, "S$index", ThemeColors.amberSoft)
         }
-        viewModel.pitIn?.let { drawGate(it, "PIT IN", 0xFF38BDF8.toInt()) }
-        viewModel.pitOut?.let { drawGate(it, "PIT OUT", 0xFF38BDF8.toInt()) }
+        viewModel.pitIn?.let { drawGate(it, "PIT IN", ThemeColors.cyan) }
+        viewModel.pitOut?.let { drawGate(it, "PIT OUT", ThemeColors.cyan) }
         if (viewModel.pitIn != null && viewModel.pitOut != null) {
             line(listOf(GeoPoint(viewModel.pitIn!!.lat, viewModel.pitIn!!.lon),
-                GeoPoint(viewModel.pitOut!!.lat, viewModel.pitOut!!.lon)), 0xFF38BDF8.toInt(), 2f, true)
+                GeoPoint(viewModel.pitOut!!.lat, viewModel.pitOut!!.lon)), ThemeColors.cyan, 2f, true)
         }
     }
 
@@ -87,8 +87,8 @@ class EditorOverlayRenderer(
         if (points.size < 3) return
         add(Polygon(map).apply {
             this.points = points.map { GeoPoint(it.lat, it.lon) }
-            fillPaint.color = 0x33A78BFA
-            outlinePaint.color = 0xFFA78BFA.toInt()
+            fillPaint.color = ThemeColors.paddockFill
+            outlinePaint.color = ThemeColors.paddockStroke
             outlinePaint.strokeWidth = 2f * density
         })
     }
@@ -97,8 +97,8 @@ class EditorOverlayRenderer(
         if (points.size < 2) return
         val coords = points.map { GeoPoint(it.lat, it.lon) }
         val closed = if (points.size >= 3 && points.first() != points.last()) coords + coords.first() else coords
-        line(closed, Color.WHITE, 5f)
-        line(closed, 0xFF22D3EE.toInt(), 3f)
+        line(closed, ThemeColors.white, 5f)
+        line(closed, ThemeColors.cyanBright, 3f)
         points.forEachIndexed { index, point ->
             val marker = Marker(map).apply {
                 position = GeoPoint(point.lat, point.lon)
@@ -143,7 +143,7 @@ class EditorOverlayRenderer(
     }
 
     private fun centerlineIcon(label: String): android.graphics.drawable.Drawable {
-        return icon(label, 24, 0xFF082F49.toInt(), 0xFF22D3EE.toInt(), 9f)
+        return icon(label, 24, ThemeColors.cyanDeep, ThemeColors.cyanBright, 9f)
     }
 
     private fun icon(label: String, diameter: Int, fill: Int, ring: Int, textSize: Float): android.graphics.drawable.Drawable {
@@ -156,7 +156,7 @@ class EditorOverlayRenderer(
         paint.strokeWidth = 2f * density
         canvas.drawCircle(size / 2f, size / 2f, size / 2f - density, paint)
         paint.style = Paint.Style.FILL
-        paint.color = Color.WHITE
+        paint.color = ThemeColors.white
         paint.textAlign = Paint.Align.CENTER
         paint.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); paint.textSize = textSize * density
         canvas.drawText(label, size / 2f, size / 2f + paint.textSize * 0.35f, paint)

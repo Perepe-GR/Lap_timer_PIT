@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.ejemplo.laptimer.NetSettings
 import com.ejemplo.laptimer.PilotSessionRenderer
+import com.ejemplo.laptimer.ThemeColors
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -31,7 +32,7 @@ class PilotSessionActivity : AppCompatActivity() {
         val pilotId = intent.getStringExtra("pilotId") ?: settings.deviceUid.ifBlank { "pilot-1" }
         val rendered = PilotSessionRenderer(this).render(teamCode, settings.driverName) {
             isInOutMode = true
-            rootLayout.setBackgroundColor(android.graphics.Color.parseColor("#EF4444"))
+            rootLayout.setBackgroundColor(ThemeColors.danger)
             txtCountdown.visibility = View.GONE
             btnInCar.visibility = View.GONE
             btnExitVehicle.visibility = View.GONE

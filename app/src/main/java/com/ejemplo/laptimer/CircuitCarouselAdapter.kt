@@ -42,11 +42,11 @@ class CircuitCarouselAdapter(
         val badges = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
         if (selected) badges.addView(pill("SELECTED", theme.accent, contrast(theme.accent)))
         val badge = when {
-            c.official -> Triple("OFFICIAL", "#134E4A", "#34D399")
-            !currentUid.isNullOrBlank() && c.ownerUid == currentUid -> Triple("MINE", "#164E63", "#38BDF8")
+            c.official -> Triple("OFFICIAL", ThemeColors.tealDark, ThemeColors.teal)
+            !currentUid.isNullOrBlank() && c.ownerUid == currentUid -> Triple("MINE", ThemeColors.cyanDark, ThemeColors.cyan)
             else -> null
         }
-        badge?.let { badges.addView(pill(it.first, Color.parseColor(it.second), Color.parseColor(it.third))) }
+        badge?.let { badges.addView(pill(it.first, it.second, it.third)) }
         root.addView(badges)
         root.addView(label(c.name, theme.text, 17f, true)); root.addView(label("Sectors: ${c.sectorCount}", theme.text, 12f, false))
         val actions = LinearLayout(activity).apply { gravity = Gravity.CENTER }
@@ -89,7 +89,7 @@ class CircuitCarouselAdapter(
             true
         }
     }
-    private fun contrast(color: Int) = if ((Color.red(color) + Color.green(color) + Color.blue(color)) / 3 > 145) Color.BLACK else theme.text
+    private fun contrast(color: Int) = if ((Color.red(color) + Color.green(color) + Color.blue(color)) / 3 > 145) theme.bg else theme.text
     private fun label(text: String, color: Int, size: Float, bold: Boolean) = TextView(activity).apply { this.text = text; setTextColor(color); textSize = size; if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(0, activity.dp(6), 0, activity.dp(2)) }
     private fun pill(text: String, bg: Int, fg: Int) = TextView(activity).apply { this.text = text; setTextColor(fg); textSize = 10f; setPadding(activity.dp(8), activity.dp(4), activity.dp(8), activity.dp(4)); background = GradientDrawable().apply { setColor(bg); cornerRadius = 999f } }
     private fun action(row: LinearLayout, text: String, callback: () -> Unit) { row.addView(TextView(activity).apply { this.text = text; textSize = 10f; setTextColor(theme.accent); setPadding(activity.dp(5), activity.dp(8), activity.dp(5), activity.dp(8)); setOnClickListener { callback() } }) }

@@ -52,22 +52,22 @@ class HomeActivity : AppCompatActivity() {
 
     internal fun refreshStatus() {
         val c = store.loadActive()
-        txtCircuit.text = "Circuito activo: " + (c?.name ?: "ninguno")
+        txtCircuit.text = "Active circuit: " + (c?.name ?: "none")
         if (settings.gpsSource == "usb") {
             val usb = getSystemService(Context.USB_SERVICE) as UsbManager
             val has = UsbSerialProber.getDefaultProber().findAllDrivers(usb).isNotEmpty()
-            txtAntenna.text = "GPS: Antena USB (" + (if (has) "detectada" else "no detectada") + ")"
+            txtAntenna.text = "GPS: USB antenna (" + (if (has) "detected" else "not detected") + ")"
             txtAntenna.setTextColor(if (has) lime else muted)
         } else {
             txtAntenna.text = "GPS: " + settings.gpsSourceLabel()
             txtAntenna.setTextColor(lime)
         }
         txtPit.text = if (settings.enabled) {
-            "Pit crew: activado · sala " + settings.room
+            "Pit crew: enabled · room " + settings.room
         } else {
-            "Pit crew: desactivado"
+            "Pit crew: disabled"
         }
-        txtMode.text = "Modo: " + settings.raceModeLabel()
+        txtMode.text = "Mode: " + settings.raceModeLabel()
         txtMode.setTextColor(if (settings.isEndurance()) lime else muted)
     }
 
@@ -80,12 +80,12 @@ class HomeActivity : AppCompatActivity() {
             }
             if (update != null && !isFinishing) {
                 AlertDialog.Builder(this@HomeActivity)
-                    .setTitle("Actualització disponible (${update.versionName})")
-                    .setMessage("Hi ha una nova versió de LapTimer disponible.\n\nVols descarregar-la i instal·lar-la ara?\n\nNotes:\n${update.releaseNotes}")
-                    .setPositiveButton("Actualitzar") { _, _ ->
+                    .setTitle("Update available (${update.versionName})")
+                    .setMessage("A new version of LapTimer is available.\n\nDo you want to download and install it now?\n\nNotes:\n${update.releaseNotes}")
+                    .setPositiveButton("Update") { _, _ ->
                         showDownloadingDialog(updater, update.downloadUrl)
                     }
-                    .setNegativeButton("Més tard", null)
+                    .setNegativeButton("Later", null)
                     .show()
             }
         }
@@ -97,8 +97,8 @@ class HomeActivity : AppCompatActivity() {
             setPadding(50, 30, 50, 30)
         }
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Actualitzant LapTimer")
-            .setMessage("Descarregant nova versió...")
+            .setTitle("Updating LapTimer")
+            .setMessage("Downloading new version...")
             .setView(progressBar)
             .setCancelable(false)
             .create()
@@ -113,7 +113,7 @@ class HomeActivity : AppCompatActivity() {
                 },
                 onError = { errorMsg ->
                     dialog.dismiss()
-                    android.widget.Toast.makeText(this@HomeActivity, "Error d'actualització: $errorMsg", android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(this@HomeActivity, "Update error: $errorMsg", android.widget.Toast.LENGTH_LONG).show()
                 }
             )
             if (success) {

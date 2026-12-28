@@ -1,7 +1,6 @@
 package com.ejemplo.laptimer.endurance.leader
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
 import android.view.ViewGroup
@@ -9,6 +8,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import com.ejemplo.laptimer.ThemeManager
 import com.ejemplo.laptimer.endurance.sync.StrategyBase
 
 class StrategyEditorDialog(
@@ -16,6 +16,7 @@ class StrategyEditorDialog(
     private val currentStrategy: StrategyBase,
     private val onSave: (StrategyBase) -> Unit
 ) {
+    private val theme get() = ThemeManager.getTheme(context)
     private fun dp(v: Int): Int = (v * context.resources.displayMetrics.density).toInt()
 
     private fun field(hint: String, initVal: String, inputType: Int = InputType.TYPE_CLASS_NUMBER): EditText {
@@ -23,11 +24,11 @@ class StrategyEditorDialog(
         e.hint = hint
         e.setText(initVal)
         e.inputType = inputType
-        e.setHintTextColor(Color.parseColor("#9AA3AE"))
-        e.setTextColor(Color.WHITE)
+        e.setHintTextColor(theme.muted)
+        e.setTextColor(theme.text)
         e.textSize = 15f
         val g = GradientDrawable().apply {
-            setColor(Color.parseColor("#12161B"))
+            setColor(theme.cardBg)
             cornerRadius = dp(8).toFloat()
         }
         e.background = g
@@ -44,7 +45,7 @@ class StrategyEditorDialog(
         val banner = TextView(context).apply {
             text = "Strategy updates apply to all team drivers immediately."
             textSize = 12f
-            setTextColor(Color.parseColor("#C6F432"))
+            setTextColor(theme.accent)
             setPadding(0, 0, 0, dp(12))
         }
         root.addView(banner)

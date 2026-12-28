@@ -1,7 +1,6 @@
 package com.ejemplo.laptimer
 
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.ViewGroup
@@ -10,7 +9,6 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -41,12 +39,12 @@ class SessionActivity : AppCompatActivity() {
         val pad = (16 * resources.displayMetrics.density).toInt()
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(0xFF0B0D10.toInt())
+        root.setBackgroundColor(ThemeManager.getTheme(this).bg)
         root.setPadding(pad, pad, pad, pad)
 
         val fmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
         val head = TextView(this)
-        head.setTextColor(Color.WHITE)
+        head.setTextColor(ThemeManager.getTheme(this).text)
         head.textSize = 15f
         head.typeface = Typeface.DEFAULT_BOLD
         head.text = fmt.format(Date(rec.startEpochMs)) + " · " + rec.circuitName + driverTag(rec) + "\n" +
@@ -74,9 +72,9 @@ class SessionActivity : AppCompatActivity() {
             b.setOnClickListener { action() }
             bar.addView(b, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
-        addButton("ANALIZAR") {
+        addButton("ANALYZE") {
             if (!store.traceFile(rec.id).exists()) {
-                toast("Esta sesión no guardó la traza GPS")
+                toast("This session did not save the GPS trace")
             } else {
                 val i = Intent(this, AnalysisActivity::class.java)
                 i.putExtra("id", rec.id)
@@ -91,22 +89,22 @@ class SessionActivity : AppCompatActivity() {
                 val tr = TraceReader.read(store.traceFile(rec.id))
                 withContext(Dispatchers.Main) {
                     if (tr == null) {
-                        toast("Esta sesión no guardó la traza GPS")
+                        toast("This session did not save the GPS trace")
                     } else {
                         Export.share(this@SessionActivity, "sesion-" + rec.id + ".gpx", Export.gpx(rec, tr), "application/gpx+xml")
                     }
                 }
             }
         }
-        addButton("BORRAR") {
+        addButton("DELETE") {
             AlertDialog.Builder(this)
-                .setTitle("Borrar sesión")
-                .setMessage("¿Borrar esta sesión y su traza?")
-                .setPositiveButton("Borrar") { _, _ ->
+                .setTitle("Delete session")
+                .setMessage("Delete this session and its trace?")
+                .setPositiveButton("Delete") { _, _ ->
                     store.delete(rec.id)
                     finish()
                 }
-                .setNegativeButton("Cancelar", null)
+                .setNegativeButton("Cancel", null)
                 .show()
         }
         root.addView(bar)

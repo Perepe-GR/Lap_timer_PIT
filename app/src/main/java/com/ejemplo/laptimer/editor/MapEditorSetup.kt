@@ -1,6 +1,5 @@
 package com.ejemplo.laptimer.editor
 
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -11,6 +10,7 @@ import org.osmdroid.config.Configuration
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import com.ejemplo.laptimer.CircuitStore
+import com.ejemplo.laptimer.ThemeColors
 import com.ejemplo.laptimer.firebase.FirebaseAuthManager
 import java.io.File
 
@@ -57,11 +57,11 @@ internal class MapEditorSetup(private val activity: MapEditorActivity) {
     fun createHint(root: FrameLayout): TextView {
         val density = activity.resources.displayMetrics.density
         return TextView(activity).apply {
-            setTextColor(Color.WHITE)
+            setTextColor(ThemeColors.white)
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
             background = GradientDrawable().apply {
-                setColor(0xEE0B0D10.toInt())
+                setColor(ThemeColors.hintScrim)
                 cornerRadius = 8f * density
             }
             val padH = (14 * density).toInt()

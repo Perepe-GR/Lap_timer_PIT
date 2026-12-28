@@ -1,6 +1,6 @@
 package com.ejemplo.laptimer.editor
 
-import android.graphics.Color
+import com.ejemplo.laptimer.ThemeColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -25,7 +25,7 @@ class TraceOverlayRenderer(private val map: MapView) {
             }
 
             val polyline = tracePolyline ?: Polyline(map).apply {
-                outlinePaint.color = Color.parseColor("#CC00E5FF")
+                outlinePaint.color = ThemeColors.traceCyan
                 outlinePaint.strokeWidth = 3.0f * density
                 infoWindow = null
             }

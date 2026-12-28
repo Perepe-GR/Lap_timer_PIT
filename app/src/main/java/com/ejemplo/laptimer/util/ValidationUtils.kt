@@ -9,9 +9,9 @@ object ValidationUtils {
         val trimmed = identifier.trim()
         return when {
             trimmed.length !in 6..15 ->
-                Result.failure(IllegalArgumentException("El identificador debe tener entre 6 y 15 caracteres."))
+                Result.failure(IllegalArgumentException("Identifier must be between 6 and 15 characters long."))
             !identifierPattern.matches(trimmed) ->
-                Result.failure(IllegalArgumentException("El identificador solo puede contener letras, números y espacios (sin símbolos)."))
+                Result.failure(IllegalArgumentException("Identifier may only contain letters, numbers and spaces (no symbols)."))
             else -> Result.success(Unit)
         }
     }
@@ -20,7 +20,7 @@ object ValidationUtils {
         val trimmed = pin.trim()
         return when {
             !pinPattern.matches(trimmed) ->
-                Result.failure(IllegalArgumentException("El PIN debe ser exclusivamente numérico y tener entre 4 y 6 dígitos."))
+                Result.failure(IllegalArgumentException("PIN must be numeric only and between 4 and 6 digits long."))
             else -> Result.success(Unit)
         }
     }

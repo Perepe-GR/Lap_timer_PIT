@@ -1,13 +1,12 @@
 package com.ejemplo.laptimer.logic
 
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.TextView
-import android.widget.Toast
 import com.ejemplo.laptimer.MainActivity
 import com.ejemplo.laptimer.R
 import com.ejemplo.laptimer.StripesDrawable
+import com.ejemplo.laptimer.ThemeColors
 import com.ejemplo.laptimer.ThemeManager
 import android.text.Spannable
 import android.text.SpannableString
@@ -65,27 +64,27 @@ fun MainActivity.solid(fill: Int, fg: Int, text: String) {
 fun MainActivity.applyMsgStyle(bg: String, text: String) {
     val b = bg.lowercase()
     when {
-        b == "verde" || b == "green" -> solid(Color.parseColor("#22C55E"), Color.parseColor("#0B0D10"), text)
-        b == "rojo" || b == "red" -> solid(Color.parseColor("#EF4444"), Color.WHITE, text)
-        b == "azul" || b == "blue" -> solid(Color.parseColor("#2563EB"), Color.WHITE, text)
-        b == "blanco" || b == "white" -> solid(Color.parseColor("#F2F4F7"), Color.parseColor("#141413"), text)
+        b == "verde" || b == "green" -> solid(ThemeColors.successBright, ThemeColors.onAccent, text)
+        b == "rojo" || b == "red" -> solid(ThemeColors.danger, ThemeColors.white, text)
+        b == "azul" || b == "blue" -> solid(ThemeColors.blue, ThemeColors.white, text)
+        b == "blanco" || b == "white" -> solid(ThemeColors.textSoft, ThemeColors.textOnLight, text)
         b == "cuadros" || b == "rayas" || b == "finish" || b == "checkered" -> {
-            val bgDrawable1 = StripesDrawable(Color.parseColor("#FACC15"), Color.parseColor("#EF4444"), dp(14).toFloat())
-            val bgDrawable2 = StripesDrawable(Color.parseColor("#FACC15"), Color.parseColor("#EF4444"), dp(14).toFloat())
+            val bgDrawable1 = StripesDrawable(ThemeColors.warning, ThemeColors.danger, dp(14).toFloat())
+            val bgDrawable2 = StripesDrawable(ThemeColors.warning, ThemeColors.danger, dp(14).toFloat())
             bindings.bannerPit.background = bgDrawable1
-            bindings.bannerPit.setTextColor(Color.WHITE)
+            bindings.bannerPit.setTextColor(ThemeColors.white)
             bindings.pitBannerPit.background = bgDrawable2
-            bindings.pitBannerPit.setTextColor(Color.WHITE)
+            bindings.pitBannerPit.setTextColor(ThemeColors.white)
 
             val sp = SpannableString(" $text ")
             sp.setSpan(
-                BackgroundColorSpan(Color.parseColor("#E6141413")),
+                BackgroundColorSpan(ThemeColors.checkeredBg),
                 0, sp.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
             )
             bindings.bannerPit.text = sp
             bindings.pitBannerPit.text = sp
             bindings.pitBannerPit.visibility = if (text.isNotBlank()) View.VISIBLE else View.GONE
         }
-        else -> solid(Color.parseColor("#FACC15"), Color.parseColor("#141413"), text)
+        else -> solid(ThemeColors.warning, ThemeColors.textOnLight, text)
     }
 }

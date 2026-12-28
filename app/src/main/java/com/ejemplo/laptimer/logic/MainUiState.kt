@@ -2,7 +2,6 @@ package com.ejemplo.laptimer.logic
 
 import com.ejemplo.laptimer.MainActivity
 import com.ejemplo.laptimer.NetSettings
-import com.ejemplo.laptimer.firebase.SwapRequest
 
 internal class ActiveMsg(val text: String, val bg: String, var remaining: Int, val at: Long)
 

@@ -1,7 +1,6 @@
 package com.ejemplo.laptimer.firebase
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
@@ -13,18 +12,21 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.ejemplo.laptimer.R
+import com.ejemplo.laptimer.ThemeManager
 
 object AccountAuthDialog {
+    private fun theme(context: Context) = ThemeManager.getTheme(context)
+
     fun show(context: Context, onAuthChanged: () -> Unit) {
         val currentEmail = FirebaseAuthManager.currentEmail()?.takeIf { it.isNotBlank() }
         val box = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 12, 32, 8)
-            setBackgroundColor(Color.rgb(18, 22, 27))
+            setBackgroundColor(theme(context).cardBg)
         }
         val header = TextView(context).apply {
             text = "Account: ${currentEmail ?: "Guest"}"
-            setTextColor(Color.rgb(241, 245, 249))
+            setTextColor(theme(context).text)
             textSize = 18f
             setTypeface(typeface, Typeface.BOLD)
         }
@@ -67,11 +69,11 @@ object AccountAuthDialog {
     private fun field(context: Context, label: String, type: Int) = EditText(context).apply {
         hint = label
         inputType = type
-        setTextColor(Color.rgb(241, 245, 249))
-        setHintTextColor(Color.rgb(154, 163, 174))
+        setTextColor(theme(context).text)
+        setHintTextColor(theme(context).muted)
         background = GradientDrawable().apply {
-            setColor(Color.rgb(30, 36, 43))
-            setStroke(2, Color.rgb(198, 244, 50))
+            setColor(theme(context).field)
+            setStroke(2, theme(context).accent)
             cornerRadius = 14f
         }
         setPadding(16, 12, 16, 12)
@@ -80,7 +82,7 @@ object AccountAuthDialog {
     private fun addAction(context: Context, box: LinearLayout, label: String, action: () -> Unit) {
         box.addView(Button(context).apply {
             text = label
-            setTextColor(Color.rgb(198, 244, 50))
+            setTextColor(theme(context).accent)
             setOnClickListener { action() }
         })
     }
@@ -88,7 +90,7 @@ object AccountAuthDialog {
     private fun styleButtons(dialog: AlertDialog) {
         listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEUTRAL, AlertDialog.BUTTON_NEGATIVE)
             .mapNotNull { dialog.getButton(it) }
-            .forEach { it.setTextColor(Color.rgb(198, 244, 50)) }
+            .forEach { it.setTextColor(theme(dialog.context).accent) }
     }
 
     private fun authenticate(context: Context, dialog: AlertDialog, email: EditText,

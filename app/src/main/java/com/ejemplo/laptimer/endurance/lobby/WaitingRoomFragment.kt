@@ -1,6 +1,5 @@
 package com.ejemplo.laptimer.endurance.lobby
 
-import android.content.Context
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity

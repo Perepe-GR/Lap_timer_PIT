@@ -1,6 +1,5 @@
 package com.ejemplo.laptimer
 
-import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.View
@@ -10,7 +9,6 @@ import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -64,20 +62,20 @@ class AnalysisActivity : AppCompatActivity() {
             val v = TextView(this)
             v.text = t
             v.textSize = 12f
-            v.setTextColor(0xFF9AA3AE.toInt())
+            v.setTextColor(ThemeColors.muted)
             v.typeface = Typeface.DEFAULT_BOLD
             return v
         }
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.HORIZONTAL
-        root.setBackgroundColor(0xFF0B0D10.toInt())
+        root.setBackgroundColor(ThemeManager.getTheme(this).bg)
         root.setPadding(pad, pad, pad, pad)
 
         // Izquierda: trazado
         val left = LinearLayout(this)
         left.orientation = LinearLayout.VERTICAL
-        left.addView(label("TRAZADO DE LA LAP A (rojo = lento, verde = rápido)"))
+        left.addView(label("LAP A TRACE (red = slow, green = fast)"))
         traceView = TraceView(this)
         left.addView(traceView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(left, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
@@ -98,16 +96,16 @@ class AnalysisActivity : AppCompatActivity() {
         spB = makeSpinner()
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
-        row.addView(label("A (verde) "))
+        row.addView(label("A (green) "))
         row.addView(spA, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(label("  B (blanca) "))
+        row.addView(label("  B (white) "))
         row.addView(spB, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         right.addView(row)
 
-        right.addView(label("VELOCIDAD (km/h) POR DISTANCIA"))
+        right.addView(label("SPEED (km/h) BY DISTANCE"))
         chartSpeed = LineChartView(this)
         right.addView(chartSpeed, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        right.addView(label("DELTA DE B RESPECTO A (s): positivo = B más lenta"))
+        right.addView(label("DELTA B vs A (s): positive = B slower"))
         chartDelta = LineChartView(this)
         right.addView(chartDelta, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
@@ -156,7 +154,8 @@ class AnalysisActivity : AppCompatActivity() {
         val dl = DoubleArray(n) {
             Analysis.interp(distBOnA, b.time, grid[it]) - Analysis.interp(a.dist, a.time, grid[it])
         }
-        chartSpeed.setData(grid, listOf(sa, sb), intArrayOf(0xFFC6F432.toInt(), Color.WHITE), false)
-        chartDelta.setData(grid, listOf(dl), intArrayOf(0xFFF5A524.toInt()), true)
+        val theme = ThemeManager.getTheme(this)
+        chartSpeed.setData(grid, listOf(sa, sb), intArrayOf(theme.accent, theme.text), false)
+        chartDelta.setData(grid, listOf(dl), intArrayOf(ThemeColors.amber), true)
     }
 }

@@ -1,12 +1,10 @@
 package com.ejemplo.laptimer.endurance.lobby
 
 import android.app.Application
-import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ejemplo.laptimer.NetSettings
 import com.ejemplo.laptimer.endurance.sync.*
-import com.ejemplo.laptimer.firebase.FirebaseAuthManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

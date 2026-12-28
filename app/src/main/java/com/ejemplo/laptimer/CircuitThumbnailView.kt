@@ -13,14 +13,14 @@ class CircuitThumbnailView(context: Context, private val circuit: Circuit) : Vie
         (listOf(circuit.finish) + circuit.sectors + circuit.finish).map { it.lat to it.lon }
     private val bounds = (points + listOfNotNull(circuit.pitIn, circuit.pitOut).map { it.lat to it.lon })
 
-    init { track.color = if (coverBitmap != null) Color.parseColor("#F8FAFC") else theme.text }
+    init { track.color = if (coverBitmap != null) ThemeColors.lightTrack else theme.text }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (coverBitmap != null) {
             val dst = Rect(0, 0, width, height)
             canvas.drawBitmap(coverBitmap, null, dst, null)
-            canvas.drawColor(Color.parseColor("#880B0D10"))
+            canvas.drawColor(ThemeColors.overlayScrim)
         } else canvas.drawColor(theme.cardBg)
         if (points.size < 2 || bounds.isEmpty()) return
         val pad = 20f * resources.displayMetrics.density

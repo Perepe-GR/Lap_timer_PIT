@@ -1,6 +1,5 @@
 package com.ejemplo.laptimer.endurance.leader
 
-import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
@@ -14,12 +13,15 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.ejemplo.laptimer.NetSettings
+import com.ejemplo.laptimer.ThemeColors
+import com.ejemplo.laptimer.ThemeManager
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 class LeaderDashboardActivity : AppCompatActivity() {
 
     private val viewModel: LeaderDashboardViewModel by viewModels()
+    private val theme get() = ThemeManager.getTheme(this)
 
     private lateinit var rootLayout: LinearLayout
     private lateinit var txtHeader: TextView
@@ -36,7 +38,7 @@ class LeaderDashboardActivity : AppCompatActivity() {
 
         rootLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#0B0D10"))
+            setBackgroundColor(theme.bg)
             setPadding(dp(20), dp(16), dp(20), dp(16))
         }
 
@@ -50,7 +52,7 @@ class LeaderDashboardActivity : AppCompatActivity() {
             text = "‹  BACK"
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#C6F432"))
+            setTextColor(theme.accent)
             setPadding(0, dp(6), dp(16), dp(6))
             setOnClickListener { finish() }
         }
@@ -59,7 +61,7 @@ class LeaderDashboardActivity : AppCompatActivity() {
             text = "Team Leader Dashboard"
             textSize = 20f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
+            setTextColor(theme.text)
         }
         navHeader.addView(navTitle)
         rootLayout.addView(navHeader)
@@ -72,7 +74,7 @@ class LeaderDashboardActivity : AppCompatActivity() {
         txtHeader = TextView(this).apply {
             textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#9AA3AE"))
+            setTextColor(theme.muted)
         }
         headerRow.addView(txtHeader, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
@@ -80,8 +82,8 @@ class LeaderDashboardActivity : AppCompatActivity() {
             text = "STRATEGY"
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#0B0D10"))
-            setBackgroundColor(Color.parseColor("#C6F432"))
+            setTextColor(theme.bg)
+            setBackgroundColor(theme.accent)
             setPadding(dp(12), dp(8), dp(12), dp(8))
             setOnClickListener {
                 StrategyEditorDialog(this@LeaderDashboardActivity, viewModel.uiState.value.strategy) { updated ->
@@ -96,13 +98,13 @@ class LeaderDashboardActivity : AppCompatActivity() {
         val curCard = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.parseColor("#12161B"))
+            setBackgroundColor(theme.cardBg)
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
         txtCurrentPilot = TextView(this).apply {
             textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
+            setTextColor(theme.text)
         }
         curCard.addView(txtCurrentPilot, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
@@ -110,8 +112,8 @@ class LeaderDashboardActivity : AppCompatActivity() {
             text = "SWAP DRIVER"
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#C2410C"))
+            setTextColor(theme.text)
+            setBackgroundColor(ThemeColors.alertDeep)
             setPadding(dp(12), dp(8), dp(12), dp(8))
             setOnClickListener {
                 val state = viewModel.uiState.value
@@ -138,8 +140,8 @@ class LeaderDashboardActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
             textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#EF4444"))
+            setTextColor(theme.text)
+            setBackgroundColor(theme.alert)
             setPadding(0, dp(14), 0, dp(14))
             setOnClickListener { confirmFinish() }
         }

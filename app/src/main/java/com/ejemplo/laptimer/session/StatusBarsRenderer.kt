@@ -1,6 +1,5 @@
 package com.ejemplo.laptimer.session
 
-import android.graphics.Color
 import android.graphics.Typeface
 import android.view.View
 import com.ejemplo.laptimer.*
@@ -69,10 +68,10 @@ fun MainActivity.renderImuTelemetry(data: com.ejemplo.laptimer.engine.ImuTelemet
 
 fun MainActivity.renderNet() {
     when {
-        !settings.enabled -> { bindings.txtNet.text = "PIT: Disabled"; bindings.txtNet.setTextColor(Color.parseColor("#9AA3AE")) }
+        !settings.enabled -> { bindings.txtNet.text = "PIT: Disabled"; bindings.txtNet.setTextColor(ThemeColors.muted) }
         netStatus == NetStatus.OK -> { bindings.txtNet.text = "PIT: Connected"; bindings.txtNet.setTextColor(COL_GREEN) }
-        netStatus == NetStatus.ERROR -> { bindings.txtNet.text = "PIT: Offline"; bindings.txtNet.setTextColor(Color.parseColor("#EF4444")) }
-        else -> { bindings.txtNet.text = "PIT: Connecting…"; bindings.txtNet.setTextColor(Color.parseColor("#9AA3AE")) }
+        netStatus == NetStatus.ERROR -> { bindings.txtNet.text = "PIT: Offline"; bindings.txtNet.setTextColor(ThemeColors.danger) }
+        else -> { bindings.txtNet.text = "PIT: Connecting…"; bindings.txtNet.setTextColor(ThemeColors.muted) }
     }
 }
 
@@ -128,7 +127,7 @@ fun MainActivity.updateStintStrip() {
     bindings.txtStint.text = sb.toString()
     val color = when (stintHealth()) {
         StintHealth.RED -> COL_RED; StintHealth.GREEN -> COL_GREEN
-        StintHealth.PURPLE -> Color.parseColor("#A855F7"); StintHealth.NONE -> Color.parseColor("#9AA3AE")
+        StintHealth.PURPLE -> ThemeColors.purple; StintHealth.NONE -> ThemeColors.muted
     }
     bindings.txtStint.setTextColor(color)
 }

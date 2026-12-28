@@ -2,7 +2,6 @@ package com.ejemplo.laptimer.logic
 
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.Color
 import android.graphics.Typeface
 import android.os.BatteryManager
 import android.os.SystemClock
@@ -10,6 +9,7 @@ import android.view.View
 import com.ejemplo.laptimer.MainActivity
 import com.ejemplo.laptimer.NmeaEvent
 import com.ejemplo.laptimer.BatteryEstimator
+import com.ejemplo.laptimer.ThemeColors
 import com.ejemplo.laptimer.session.*
 
 fun MainActivity.connectGps() {
@@ -137,8 +137,8 @@ fun MainActivity.updateAlerts() {
     }
     bindings.alertStrip.typeface = Typeface.MONOSPACE
     bindings.alertStrip.text = a.first
-    bindings.alertStrip.setBackgroundColor(if (a.second) Color.parseColor("#EF4444") else Color.parseColor("#F5A524"))
-    bindings.alertStrip.setTextColor(if (a.second) Color.WHITE else Color.parseColor("#141413"))
+    bindings.alertStrip.setBackgroundColor(if (a.second) ThemeColors.danger else ThemeColors.amber)
+    bindings.alertStrip.setTextColor(if (a.second) ThemeColors.white else ThemeColors.textOnLight)
     bindings.alertStrip.visibility = View.VISIBLE
 }
 

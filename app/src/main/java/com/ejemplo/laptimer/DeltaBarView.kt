@@ -15,9 +15,9 @@ class DeltaBarView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
-    private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1E242B.toInt() }
+    private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ThemeColors.field }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF9AA3AE.toInt() }
+    private val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ThemeColors.muted }
     private var ratio = 0f
 
     fun setRatio(r: Float) {

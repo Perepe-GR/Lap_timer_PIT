@@ -2,6 +2,7 @@ package com.ejemplo.laptimer.editor
 
 import com.ejemplo.laptimer.GatePoint
 import com.ejemplo.laptimer.LatLon
+import com.ejemplo.laptimer.ThemeColors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,11 +19,11 @@ class MapEditorViewModel {
         const val SEL_PIT_OUT = -3
         const val MIN_WIDTH_M = 2.0
         const val MAX_WIDTH_M = 150.0
-        val COL_FINISH = 0xFFC6F432.toInt()
-        val COL_SECTOR = 0xFFF5A524.toInt()
-        val COL_PIT = 0xFF38BDF8.toInt()
-        val COL_PADDOCK = 0xFFE879F9.toInt()
-        val COL_CENTERLINE = 0xFF06B6D4.toInt()
+        val COL_FINISH = ThemeColors.lime
+        val COL_SECTOR = ThemeColors.amber
+        val COL_PIT = ThemeColors.cyan
+        val COL_PADDOCK = ThemeColors.pink
+        val COL_CENTERLINE = ThemeColors.cyanLine
     }
 
     var name = ""

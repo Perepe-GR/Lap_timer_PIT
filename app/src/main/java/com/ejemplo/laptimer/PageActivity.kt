@@ -1,6 +1,5 @@
 package com.ejemplo.laptimer
 
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -23,7 +22,7 @@ abstract class PageActivity : AppCompatActivity() {
 
     internal open val colBg get() = ThemeManager.getTheme(this).bg
     internal open val colCard get() = ThemeManager.getTheme(this).cardBg
-    internal val colField = Color.parseColor("#1E242B")
+    internal open val colField get() = ThemeManager.getTheme(this).field
     internal open val colLime get() = ThemeManager.getTheme(this).accent
     internal open val colMuted get() = ThemeManager.getTheme(this).muted
     internal open val colText get() = ThemeManager.getTheme(this).text

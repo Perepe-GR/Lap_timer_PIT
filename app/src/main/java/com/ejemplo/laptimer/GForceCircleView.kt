@@ -2,7 +2,6 @@ package com.ejemplo.laptimer
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
@@ -25,36 +24,38 @@ class GForceCircleView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
+    private val accentColor = ThemeManager.getTheme(context).accent
+
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#334155")
+        color = ThemeColors.ring
         style = Paint.Style.STROKE
         strokeWidth = 3f
     }
 
     private val axisPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#475569")
+        color = ThemeColors.axis
         style = Paint.Style.STROKE
         strokeWidth = 2f
     }
 
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#94A3B8")
+        color = ThemeColors.label
         textSize = 28f
         textAlign = Paint.Align.CENTER
     }
 
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#C6F432")
+        color = accentColor
         style = Paint.Style.FILL
     }
 
     private val dotGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#40C6F432")
+        color = ThemeColors.withAlpha(accentColor, 64)
         style = Paint.Style.FILL
     }
 
     private val peakRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#EF4444")
+        color = ThemeColors.danger
         style = Paint.Style.STROKE
         strokeWidth = 4f
         pathEffect = DashPathEffect(floatArrayOf(12f, 12f), 0f)

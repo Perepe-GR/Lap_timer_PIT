@@ -1,6 +1,5 @@
 package com.ejemplo.laptimer.session
 
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
@@ -99,7 +98,7 @@ fun MainActivity.renderPredictedDelta() {
 fun MainActivity.renderDelta(d: Double?, range: Double?) {
     if (d != null && range != null && range > 0.0) {
         val text = String.format(Locale.US, "%+.3f", d)
-        val color = if (d <= 0.0) COL_GREEN else Color.parseColor("#EF4444")
+        val color = if (d <= 0.0) COL_GREEN else ThemeColors.danger
         val ratio = (d / range).toFloat()
         bindings.txtDelta.text = text; bindings.txtDelta2.text = text; bindings.txtDelta3.text = text
         bindings.txtDelta.setTextColor(color); bindings.txtDelta2.setTextColor(color); bindings.txtDelta3.setTextColor(color)
@@ -129,15 +128,15 @@ fun MainActivity.renderChips(row: LinearLayout, marks: List<SectorMark?>, count:
         val m = marks.getOrNull(i)
         val bg = GradientDrawable(); bg.cornerRadius = dp(8).toFloat()
         if (m == null) {
-            bg.setColor(Color.parseColor("#1E242B"))
-            tv.setTextColor(Color.parseColor("#9AA3AE"))
+            bg.setColor(ThemeColors.field)
+            tv.setTextColor(ThemeColors.muted)
             tv.text = "S${i + 1} --"
         } else {
             val (fill, fg) = when (m.kind) {
-                MarkKind.NEUTRAL -> Pair(Color.parseColor("#1E242B"), Color.WHITE)
-                MarkKind.PURPLE -> Pair(Color.parseColor("#A855F7"), Color.WHITE)
-                MarkKind.GREEN -> Pair(COL_GREEN, Color.parseColor("#0B0D10"))
-                MarkKind.YELLOW -> Pair(Color.parseColor("#FACC15"), Color.parseColor("#0B0D10"))
+                MarkKind.NEUTRAL -> Pair(ThemeColors.field, ThemeColors.white)
+                MarkKind.PURPLE -> Pair(ThemeColors.purple, ThemeColors.white)
+                MarkKind.GREEN -> Pair(COL_GREEN, ThemeColors.onAccent)
+                MarkKind.YELLOW -> Pair(ThemeColors.warning, ThemeColors.onAccent)
             }
             bg.setColor(fill); tv.setTextColor(fg)
             tv.text = "S${i + 1} " + String.format(Locale.US, "%.2f", m.ms / 1000.0)

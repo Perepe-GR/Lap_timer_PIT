@@ -1,7 +1,6 @@
 ﻿package com.ejemplo.laptimer.logic
 import com.ejemplo.laptimer.*
 import com.ejemplo.laptimer.BuildConfig
-import com.ejemplo.laptimer.firebase.SwapRequest
 import com.ejemplo.laptimer.session.*
 import org.json.JSONArray
 import org.json.JSONObject

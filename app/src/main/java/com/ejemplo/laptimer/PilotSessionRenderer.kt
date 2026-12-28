@@ -1,17 +1,15 @@
 package com.ejemplo.laptimer
 
-import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.Typeface
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.ejemplo.laptimer.endurance.pilot.PilotSessionActivity
 
 class PilotSessionRenderer(private val activity: PilotSessionActivity) {
+    private val theme get() = ThemeManager.getTheme(activity)
     data class Views(
         val root: LinearLayout,
         val header: TextView,
@@ -25,7 +23,7 @@ class PilotSessionRenderer(private val activity: PilotSessionActivity) {
     fun render(teamCode: String, driverName: String, onExit: () -> Unit): Views {
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#16A34A"))
+            setBackgroundColor(ThemeColors.success)
             setPadding(dp(20), dp(16), dp(20), dp(16))
         }
         val nav = LinearLayout(activity).apply {
@@ -37,7 +35,7 @@ class PilotSessionRenderer(private val activity: PilotSessionActivity) {
             text = "‹  BACK"
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
+            setTextColor(ThemeColors.white)
             setPadding(0, dp(6), dp(16), dp(6))
             setOnClickListener { activity.finish() }
         })
@@ -45,14 +43,14 @@ class PilotSessionRenderer(private val activity: PilotSessionActivity) {
             text = "Driver Cockpit Standby"
             textSize = 20f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
+            setTextColor(ThemeColors.white)
         })
         root.addView(nav)
 
         val header = TextView(activity).apply {
             textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
+            setTextColor(ThemeColors.white)
             gravity = Gravity.CENTER
             text = "Team: $teamCode · Driver: $driverName"
         }
@@ -61,7 +59,7 @@ class PilotSessionRenderer(private val activity: PilotSessionActivity) {
             textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(ThemeColors.white)
             setPadding(0, dp(6), dp(12), dp(6))
             text = "Awaiting relay · Time to kart"
         }
@@ -70,22 +68,22 @@ class PilotSessionRenderer(private val activity: PilotSessionActivity) {
         val countdown = TextView(activity).apply {
             textSize = 42f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
+            setTextColor(ThemeColors.white)
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#16A34A"))
+            setBackgroundColor(ThemeColors.success)
             setPadding(dp(12), dp(16), dp(12), dp(16))
         }
         root.addView(countdown, params(20))
 
-        val inCar = button("I'M IN THE CAR / READY TO DRIVE", 16f, Color.parseColor("#0B0D10"), Color.parseColor("#C6F432"), 16) {
+        val inCar = button("I'M IN THE CAR / READY TO DRIVE", 16f, theme.bg, theme.accent, 16) {
             activity.startActivity(Intent(activity, MainActivity::class.java).putExtra("pitlaneActive", true))
             activity.finish()
         }
         root.addView(inCar, params(16))
 
-        val exit = button("I'VE EXITED THE VEHICLE / OUT OF CAR", 15f, Color.WHITE, Color.parseColor("#991B1B"), 14, onExit)
+        val exit = button("I'VE EXITED THE VEHICLE / OUT OF CAR", 15f, ThemeColors.white, ThemeColors.dangerDark, 14, onExit)
         root.addView(exit, params(16))
-        val demo = button("TEST IN DEMO MODE (SIMULATOR)", 15f, Color.parseColor("#0B0D10"), Color.parseColor("#38BDF8"), 14) {
+        val demo = button("TEST IN DEMO MODE (SIMULATOR)", 15f, theme.bg, ThemeColors.cyan, 14) {
             activity.startActivity(Intent(activity, MainActivity::class.java).putExtra("demo", true).putExtra("pitlaneActive", true))
         }
         root.addView(demo, params(16))
@@ -93,7 +91,7 @@ class PilotSessionRenderer(private val activity: PilotSessionActivity) {
         val gps = TextView(activity).apply {
             textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(ThemeColors.white)
         }
         root.addView(gps)
         return Views(root, header, status, countdown, inCar, exit, gps)
