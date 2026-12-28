@@ -21,7 +21,7 @@ fun MainActivity.setupWindowAndDisplay() {
 
 fun MainActivity.initializeMainScreen() {
     setContentView(R.layout.activity_main)
-    debugLogger.startSession()
+    if (BuildConfig.DEBUG) debugLogger.startSession()
     setupWindowAndDisplay()
     bindings = com.ejemplo.laptimer.MainActivityBindings(this)
     setupGpsManagers()

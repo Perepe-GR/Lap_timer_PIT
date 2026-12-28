@@ -41,18 +41,20 @@ fun MainActivity.onPosition(ev: NmeaEvent.Position, render: Boolean) {
 
     if (demoActive) simNowMs = ev.timeMs
 
-    debugLogger.logRow(
-        lat = ev.lat,
-        lon = ev.lon,
-        kmh = ev.speedKmh,
-        sats = sats,
-        hdop = hdop,
-        accuracy = lastAccuracyMeters ?: 0f,
-        gLong = lastImuData.gLongitudinal,
-        gLat = lastImuData.gLateral,
-        gVert = lastImuData.gVertical,
-        source = if (demoActive) "DEMO" else settings.gpsSource
-    )
+    if (BuildConfig.DEBUG) {
+        debugLogger.logRow(
+            lat = ev.lat,
+            lon = ev.lon,
+            kmh = ev.speedKmh,
+            sats = sats,
+            hdop = hdop,
+            accuracy = lastAccuracyMeters ?: 0f,
+            gLong = lastImuData.gLongitudinal,
+            gLat = lastImuData.gLateral,
+            gVert = lastImuData.gVertical,
+            source = if (demoActive) "DEMO" else settings.gpsSource
+        )
+    }
 
     val sNow = stint
     if (reconName != null && draftFinish != null && ev.speedKmh > 5.0) {

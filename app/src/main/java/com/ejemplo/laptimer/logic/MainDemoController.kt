@@ -1,5 +1,6 @@
 ﻿package com.ejemplo.laptimer.logic
 import com.ejemplo.laptimer.*
+import com.ejemplo.laptimer.BuildConfig
 import com.ejemplo.laptimer.firebase.SwapRequest
 import com.ejemplo.laptimer.session.*
 import org.json.JSONArray
@@ -27,7 +28,7 @@ fun MainActivity.buildTelemetry(): String? {
     if (!hasFix && !demoActive) return null
     val o = JSONObject()
     val s = stint
-    o.put("version", "V2.6.0")
+    o.put("version", "V${BuildConfig.VERSION_NAME}")
     o.put("t", System.currentTimeMillis())
     o.put("lat", lastLat)
     o.put("lon", lastLon)
@@ -62,6 +63,11 @@ fun MainActivity.buildTelemetry(): String? {
     }
     currentAlert?.let { o.put("alert", it) }
     val st = lastState
+    o.put("timeMs", st?.currentLapMs ?: 0L)
+    val bestMs = st?.bestLapMs
+    if (bestMs != null) o.put("bestMs", bestMs) else o.put("bestMs", JSONObject.NULL)
+    o.put("stint", s.number)
+    o.put("bat", batteryLevel())
     if (st != null) {
         o.put("lap", st.lapNumber)
         o.put("sector", st.sector)
@@ -82,7 +88,7 @@ fun MainActivity.buildTelemetry(): String? {
 }
 fun MainActivity.lapJson(r: LapResult): String {
     val o = JSONObject()
-    o.put("version", "V2.1")
+    o.put("version", "V${BuildConfig.VERSION_NAME}")
     o.put("n", r.number)
     o.put("ms", r.lapMs)
     val secCount = circuit?.sectorCount ?: 3
@@ -186,5 +192,5 @@ fun MainActivity.cycleDemoSpeed() {
     }
     demo?.factor = demoFactor
     showTopBar()
-    toast("Demo Ã—$demoFactor")
+    toast("Demo ×$demoFactor")
 }
