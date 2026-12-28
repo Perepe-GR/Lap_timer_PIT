@@ -9,7 +9,7 @@
     "teams": {
       "$teamCode": {
         ".read": "auth != null",
-        ".write": "auth != null",
+        ".write": "auth != null && !data.exists()",
         "meta":     { ".write": "auth != null && !data.exists()" },
         "members":  { "$uid": { ".write": "auth != null && (auth.uid == $uid || root.child('teams').child($teamCode).child('strategy').child('leaderUid').val() == auth.uid)" } },
         "strategy": {
@@ -28,11 +28,12 @@
         ".read": "auth != null",
         ".validate": "newData.hasChildren(['meta']) && newData.child('meta').hasChildren(['leaderUid', 'pinHash', 'salt']) && $roomCode.matches(/^[a-zA-Z0-9 ]{6,15}$/)",
         "meta": {
-          ".write": "auth != null"
+          ".write": "(!data.exists() && auth != null) || (data.exists() && (data.child('leaderUid').val() == auth.uid || root.child('admins').child(auth.uid).exists()))",
+          ".validate": "newData.hasChildren(['leaderUid', 'pinHash', 'salt'])"
         },
         "members": {
           "$uid": {
-            ".write": "auth != null && (auth.uid == $uid || root.child('rooms').child($roomCode).child('meta').child('leaderUid').val() == auth.uid)"
+            ".write": "auth != null && (auth.uid == $uid || root.child('rooms').child($roomCode).child('meta').child('leaderUid').val() == auth.uid || root.child('rooms').child($roomCode).child('members').child(auth.uid).child('role').val() == 'crew_chief' || root.child('admins').child(auth.uid).exists())"
           }
         },
         "requests": {
@@ -49,6 +50,13 @@
         "instructions": {
           ".write": "auth != null"
         },
+        "session":  { ".write": "auth != null" },
+        "strategy": { ".write": "auth != null" },
+        "stints":   { ".write": "auth != null" },
+        "drivers":  { ".write": "auth != null" },
+        "cmd":      { "$carId": { ".write": "auth != null" } },
+        "inbox":    { "$carId": { ".write": "auth != null" } },
+        "races":    { "$carId": { ".write": "auth != null" } },
         "live": {
           "$carId": {
             ".write": "auth != null"
@@ -61,7 +69,8 @@
         },
         "pilots": {
           "$pilotId": {
-            ".write": "auth != null && (auth.uid == $pilotId || root.child('rooms').child($roomCode).child('meta').child('leaderUid').val() == auth.uid)"
+            ".write": "auth != null",
+            ".validate": "!newData.exists() || root.child('rooms').child($roomCode).child('meta').child('leaderUid').val() == auth.uid || root.child('rooms').child($roomCode).child('members').child(auth.uid).child('role').val() == 'crew_chief' || root.child('admins').child(auth.uid).exists() || ((!newData.child('ownerUid').exists() || newData.child('ownerUid').val() == auth.uid) && (!newData.child('uid').exists() || newData.child('uid').val() == auth.uid))"
           }
         },
         "devices": {
@@ -80,3 +89,4 @@
     }
   }
 }
+
