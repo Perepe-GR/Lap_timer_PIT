@@ -33,9 +33,7 @@ class UsbSerialManager(
     private var ioManager: SerialInputOutputManager? = null
 
     private val watchdogHandler = Handler(Looper.getMainLooper())
-    private val reconnectRunnable = Runnable {
-        if (watchdogStarted) openPort()
-    }
+    private val reconnectRunnable = Runnable { if (watchdogStarted) openPort() }
     private var lastDataReceivedMs = System.currentTimeMillis()
     private var watchdogStarted = false
 
@@ -123,13 +121,14 @@ class UsbSerialManager(
         }
         val device = driver.device
         if (!usbManager.hasPermission(device)) {
-            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-            } else {
-                PendingIntent.FLAG_UPDATE_CURRENT
-            }
-            val permissionIntent = PendingIntent.getBroadcast(context, 0, Intent(UsbSerialConfig.ACTION_USB_PERMISSION), flags)
-            usbManager.requestPermission(device, permissionIntent)
+            else PendingIntent.FLAG_UPDATE_CURRENT
+            val intent = Intent(UsbSerialConfig.ACTION_USB_PERMISSION).setPackage(context.packageName)
+            usbManager.requestPermission(
+                device,
+                PendingIntent.getBroadcast(context, 0, intent, flags)
+            )
             onStatus("Requesting USB permission...")
             return
         }
@@ -178,8 +177,7 @@ class UsbSerialManager(
         ioExecutor.shutdownNow()
     }
 
-    val isConnected: Boolean
-        get() = port != null
+    val isConnected: Boolean get() = port != null
 
     override fun onNewData(data: ByteArray) {
         lastDataReceivedMs = System.currentTimeMillis()
