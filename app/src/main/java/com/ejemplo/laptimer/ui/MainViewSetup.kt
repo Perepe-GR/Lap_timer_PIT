@@ -8,6 +8,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.ejemplo.laptimer.MainActivity
 import com.ejemplo.laptimer.R
 import com.ejemplo.laptimer.FirebaseRestLink
+import com.ejemplo.laptimer.firebase.FirebaseAuthManager
 import com.ejemplo.laptimer.logic.*
 import com.ejemplo.laptimer.session.*
 
@@ -25,6 +26,7 @@ fun MainActivity.initializeMainScreen() {
     setupWindowAndDisplay()
     bindings = com.ejemplo.laptimer.MainActivityBindings(this)
     setupGpsManagers()
+    FirebaseAuthManager.checkIsAdmin { result -> isAdmin = result }
 
     store = CircuitStore(this)
     statsStore = StatsStore(this)

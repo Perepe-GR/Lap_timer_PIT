@@ -24,5 +24,8 @@ fun MainActivity.handleLap(r: LapResult) {
     if (c != null) {
         statsStore.update(c, "", r)
         statsStore.update(c, "p_" + NetSettings.keyOf(s.driver), r)
+        if (!demoActive && isAdmin && CircuitTelemetrySync.shouldPublishBestOverall(r, c.demo.bestOverallLapMs)) {
+            CircuitTelemetrySync.publishAdminGhost(this, c, r.lapMs, s.driver, settings.carName, r.trace)
+        }
     }
 }

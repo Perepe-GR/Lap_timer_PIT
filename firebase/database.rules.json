@@ -125,7 +125,7 @@
     "circuit_ghosts": {
       ".read": "auth != null",
       "$circuitKey": {
-        ".write": "auth != null && ((!data.exists() && newData.exists()) || (newData.exists() && newData.child('lapMs').val() < data.child('lapMs').val()) || root.child('admins').child(auth.uid).exists())",
+        ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || root.child('verified_drivers').child(auth.uid).exists()) && ((!data.exists() && newData.exists()) || (newData.exists() && newData.child('lapMs').val() < data.child('lapMs').val()) || root.child('admins').child(auth.uid).exists())",
         ".validate": "!newData.exists() || (newData.hasChildren(['lapMs', 'updatedAt', 'points']) && newData.child('lapMs').isNumber() && newData.child('lapMs').val() > 0 && newData.child('updatedAt').isNumber())"
       }
     }

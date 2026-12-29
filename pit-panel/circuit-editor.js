@@ -2,6 +2,7 @@
     const defaultWidth = 5;
     let map, layerGroup, dragLayer, centerlineLayer, circuitKey = null, circuitName = '', stage = 'FINISH', finish = null;
     let originalMetadata = {};
+    let csvImport = null, csvPreviewLayer = null;
     let sectors = [], pitIn = null, pitOut = null, paddock = [], centerline = [], pendingFinish = null, pendingCursor = null, selectedGate = null;
     let trackLeft = 4.5, trackRight = 4.5;
     const $ = id => document.getElementById(id);
@@ -26,6 +27,13 @@
             <p class="text-xs leading-relaxed text-slate-400">Place FINISH, then click again to set its heading. Add sectors and optional pit gates. For PADDOCK, click polygon corners then finish.</p>
             <div class="grid grid-cols-2 gap-2"><button id="circuit-import" class="rounded bg-slate-700 p-2 text-xs font-bold">IMPORT JSON</button><button id="circuit-export" class="rounded bg-slate-700 p-2 text-xs font-bold">EXPORT JSON</button><button id="circuit-save" class="col-span-2 rounded bg-emerald-700 p-2 text-xs font-bold">SAVE CIRCUIT</button></div>
             <input id="circuit-file" type="file" accept=".json,application/json" class="hidden">
+            <div id="csv-admin-row" class="hidden space-y-2 rounded border border-amber-500/30 bg-amber-500/5 p-2">
+              <p class="text-xs font-bold uppercase tracking-wide text-amber-300">Telemetry CSV (Admin)</p>
+              <button id="csv-import-button" type="button" class="w-full rounded bg-amber-700 p-2 text-xs font-bold">IMPORT TELEMETRY CSV (ADMIN)</button>
+              <input id="csv-file" type="file" accept=".csv,text/csv" class="hidden">
+              <p id="csv-import-status" class="text-[11px] leading-relaxed text-slate-300" aria-live="polite">No CSV loaded.</p>
+              <button id="csv-apply-button" type="button" class="w-full rounded bg-amber-600 p-2 text-xs font-bold disabled:opacity-40" disabled>APPLY AS OFFICIAL CENTERLINE</button>
+            </div>
           </aside><div id="circuit-map" style="width: 100%; height: 100%; position: relative; overflow: hidden;"></div></div>
         </div>`;
         document.body.appendChild(modal);
@@ -34,6 +42,9 @@
         $('circuit-export').onclick = exportJson;
         $('circuit-import').onclick = () => $('circuit-file').click();
         $('circuit-file').onchange = importJson;
+        $('csv-import-button').onclick = () => $('csv-file').click();
+        $('csv-file').onchange = importTelemetryCsv;
+        $('csv-apply-button').onclick = applyCsvCenterline;
         $('paddock-finish').onclick = finishPaddock;
         $('paddock-clear').onclick = () => { paddock = []; draw(); };
         $('centerline-finish').onclick = finishCenterline;
@@ -65,7 +76,16 @@
     function open(key, data) {
         ensurePanel();
         circuitKey = key || null;
-        originalMetadata = data ? { ownerUid: data.ownerUid || null, ownerEmail: data.ownerEmail || null, official: data.official === true } : {};
+        const demoSource = data && typeof data.demo === 'object' && data.demo ? data.demo : (data || {});
+        const previousBest = Number(demoSource.bestOverallLapMs);
+        originalMetadata = data ? {
+            ownerUid: data.ownerUid || null,
+            ownerEmail: data.ownerEmail || null,
+            official: data.official === true,
+            hasRealDemo: demoSource.hasRealDemo === true,
+            demoUpdatedAt: Number(demoSource.demoUpdatedAt) || 0,
+            bestOverallLapMs: Number.isFinite(previousBest) && previousBest > 0 ? previousBest : null
+        } : {};
         reset();
         if (data) {
             circuitName = data.name || '';
@@ -74,6 +94,8 @@
         $('circuit-name').value = circuitName;
         const adminRow = $('admin-official-row');
         if (adminRow) adminRow.classList.toggle('hidden', window.isPitAdmin !== true);
+        const csvRow = $('csv-admin-row');
+        if (csvRow) csvRow.classList.toggle('hidden', window.isPitAdmin !== true);
         const officialCheckbox = $('circuit-official-checkbox');
         if (officialCheckbox) officialCheckbox.checked = data?.official === true;
         const modal = $('circuit-editor-modal');
@@ -86,6 +108,7 @@
                 dragLayer = L.layerGroup().addTo(map);
                 map.on('click', onMapClick);
                 centerlineLayer = L.layerGroup().addTo(map);
+                csvPreviewLayer = L.layerGroup().addTo(map);
                 map.on('mousemove', event => {
                     if (!pendingFinish || map.distance(pendingFinish, event.latlng) <= 1) return;
                     pendingCursor = event.latlng;
@@ -100,7 +123,7 @@
         });
         setStage('FINISH');
     }
-    function reset() { finish = null; sectors = []; pitIn = null; pitOut = null; paddock = []; centerline = []; trackLeft = 4.5; trackRight = 4.5; if ($('track-left')) $('track-left').value = '4.5'; if ($('track-right')) $('track-right').value = '4.5'; pendingFinish = null; pendingCursor = null; selectedGate = 'FINISH'; }
+    function reset() { finish = null; sectors = []; pitIn = null; pitOut = null; paddock = []; centerline = []; trackLeft = 4.5; trackRight = 4.5; if ($('track-left')) $('track-left').value = '4.5'; if ($('track-right')) $('track-right').value = '4.5'; pendingFinish = null; pendingCursor = null; selectedGate = 'FINISH'; clearCsvImport(); }
     function close() { $('circuit-editor-modal').classList.add('hidden'); }
     function setStage(next) { stage = next; pendingFinish = null; pendingCursor = null; $('circuit-editor-status').textContent = next === 'PADDOCK' ? 'Click map corners to draw paddock, then finish polygon.' : next === 'CENTERLINE' ? 'Click the map to add centerline points. Drag and zoom freely between clicks.' : next === 'FINISH' || next === 'SECTOR' || next === 'PIT IN' || next === 'PIT OUT' ? 'Step 1: Click on track to place line' : `Click on the map to place ${next}.`; draw(); }
     function validTrackWidth(id, fallback) { const value = Number($(id)?.value); return Number.isFinite(value) && value > 0 ? value : fallback; }
@@ -420,6 +443,74 @@
         for (let i = 0; i < value.length; i++) hash = (Math.imul(hash, 31) + value.charCodeAt(i)) | 0;
         return String(hash);
     }
+    function clearCsvImport() {
+        csvImport = null;
+        if (csvPreviewLayer) csvPreviewLayer.clearLayers();
+        if ($('csv-import-status')) $('csv-import-status').textContent = 'No CSV loaded.';
+        if ($('csv-apply-button')) $('csv-apply-button').disabled = true;
+    }
+    function formatLapMs(ms) {
+        const total = Math.max(0, Math.round(Number(ms) || 0));
+        const minutes = Math.floor(total / 60000);
+        const seconds = (total % 60000) / 1000;
+        return `${minutes}:${seconds.toFixed(3).padStart(6, '0')}`;
+    }
+    function renderCsvPreview(points) {
+        if (!csvPreviewLayer) return;
+        csvPreviewLayer.clearLayers();
+        const coords = (points || []).map(toLatLng).filter(Boolean);
+        if (coords.length < 2) return;
+        L.polyline(coords, { color: '#FBBF24', weight: 4, opacity: 0.95, dashArray: '10 6', interactive: false }).addTo(csvPreviewLayer);
+        L.circleMarker(coords[0], { radius: 6, color: '#FBBF24', weight: 2, fillColor: '#0F172A', fillOpacity: 1, interactive: false }).addTo(csvPreviewLayer);
+    }
+    function importTelemetryCsv(event) {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        if (typeof window.parseTelemetryCsvForCircuit !== 'function') { alert('Telemetry CSV importer is not available.'); return; }
+        if (!finish) { alert('Place the FINISH gate before importing a telemetry CSV.'); return; }
+        const reader = new FileReader();
+        reader.onload = () => {
+            try {
+                const result = window.parseTelemetryCsvForCircuit(String(reader.result || ''), finish, { baseCenterline: centerline });
+                csvImport = Object.assign({ fileName: file.name }, result);
+                renderCsvPreview(result.refinedCenterline);
+                const status = $('csv-import-status');
+                if (status) status.textContent = `${file.name}: ${result.cleanLapCount} clean laps, best ${formatLapMs(result.bestLapMs)}. Amber preview ready.`;
+                if ($('csv-apply-button')) $('csv-apply-button').disabled = false;
+                const previewCoords = result.refinedCenterline.map(toLatLng).filter(Boolean);
+                if (map && previewCoords.length >= 2) map.fitBounds(L.latLngBounds(previewCoords).pad(0.15), { maxZoom: 17, animate: false });
+            } catch (error) {
+                clearCsvImport();
+                alert('Could not import telemetry CSV: ' + error.message);
+            }
+        };
+        reader.onerror = () => alert('Could not read the selected CSV file.');
+        reader.readAsText(file);
+    }
+    function applyCsvCenterline() {
+        if (!csvImport || !Array.isArray(csvImport.refinedCenterline) || !csvImport.refinedCenterline.length) { alert('Import a telemetry CSV first.'); return; }
+        centerline = csvImport.refinedCenterline.map(toLatLng).filter(Boolean);
+        renderCsvPreview(csvImport.refinedCenterline);
+        draw();
+        const status = $('csv-import-status');
+        if (status) status.textContent = `Official centerline applied (${centerline.length} nodes, ${csvImport.cleanLapCount} clean laps, best ${formatLapMs(csvImport.bestLapMs)}). Save the circuit to publish.`;
+    }
+    async function publishTelemetryArtifacts(key, updatedAt) {
+        const db = window.pitFirebaseDb;
+        const demoPayload = { updatedAt, hasRealDemo: true, points: csvImport.demoPoints || [] };
+        const ghostPayload = {
+            lapMs: Math.round(csvImport.bestLapMs),
+            driver: window.currentUserEmail || 'Admin',
+            car: 'PIT WALL',
+            updatedAt,
+            points: csvImport.ghostPoints || []
+        };
+        await Promise.all([
+            db.ref(`circuit_demos/${key}`).set(demoPayload),
+            db.ref(`circuit_ghosts/${key}`).set(ghostPayload)
+        ]);
+    }
     async function save() {
         try {
             if (!window.pitFirebaseDb || !firebase.auth().currentUser) throw new Error('Sign in before saving circuits.');
@@ -431,19 +522,31 @@
             if (!key) throw new Error('Circuit name must contain letters or numbers to create a Firebase key.');
             const target = ref.child(key);
             circuitKey = target.key;
+            const now = Date.now();
+            const hasCsvDemo = Boolean(csvImport && window.isPitAdmin === true);
             const circuitData = {
                 name: geometry.nombre,
                 sectorCount: geometry.sectores.length,
                 signature: hash32(geojson),
-                updatedAt: Date.now(),
+                updatedAt: now,
                 geojson,
                 ownerUid: isEditing ? originalMetadata.ownerUid : (window.currentUserUid || null),
                 ownerEmail: isEditing ? originalMetadata.ownerEmail : (window.currentUserEmail || null),
                 official: window.isPitAdmin === true ? Boolean($('circuit-official-checkbox')?.checked) : false
             };
+            if (hasCsvDemo) {
+                circuitData.hasRealDemo = true;
+                circuitData.demoUpdatedAt = now;
+                circuitData.bestOverallLapMs = Math.round(csvImport.bestLapMs);
+            } else {
+                if (originalMetadata.hasRealDemo) circuitData.hasRealDemo = true;
+                if (originalMetadata.demoUpdatedAt) circuitData.demoUpdatedAt = originalMetadata.demoUpdatedAt;
+                if (originalMetadata.bestOverallLapMs != null) circuitData.bestOverallLapMs = originalMetadata.bestOverallLapMs;
+            }
             if (window.isPitAdmin !== true) circuitData.ownerUid = window.currentUserUid;
             await target.set(circuitData);
-            alert('Circuit saved successfully.'); close();
+            if (hasCsvDemo) await publishTelemetryArtifacts(target.key || key, now);
+            alert(hasCsvDemo ? 'Circuit saved with real demo telemetry.' : 'Circuit saved successfully.'); close();
         } catch (error) { alert('Could not save circuit: ' + error.message); }
     }
     function exportJson() {

@@ -20,7 +20,10 @@ fun MainActivity.buildEngine(c: Circuit, withHistory: Boolean): LapEngine {
         val current = circuit
         if (current != null && current.signature() == c.signature()) {
             val updated = current.copy(centerline = pts, centerlineAuto = true)
-            if (!demoActive) store.saveLocal(updated)
+            store.saveLocal(updated)
+            if (!demoActive && isAdmin) {
+                Thread { CircuitTelemetrySync.publishAdminCenterline(this@buildEngine, current, pts) }.start()
+            }
             runOnUiThread {
                 if (circuit?.signature() == updated.signature()) circuit = updated
             }

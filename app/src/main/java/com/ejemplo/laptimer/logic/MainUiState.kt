@@ -88,3 +88,12 @@ fun MainActivity.isFinalLap(): Boolean {
 
 fun MainActivity.scopeKey(): String =
     if (settings.refScope == "piloto") "p_" + NetSettings.keyOf(stint.driver) else ""
+
+private val adminFlags = java.util.Collections.synchronizedMap(
+    java.util.WeakHashMap<MainActivity, Boolean>()
+)
+
+/** Cached admin flag for the main activity, refreshed from Firebase on view setup. */
+internal var MainActivity.isAdmin: Boolean
+    get() = adminFlags[this] ?: false
+    set(value) { adminFlags[this] = value }

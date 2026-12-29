@@ -456,12 +456,20 @@
                             title.className = 'font-bold text-white';
                             title.textContent = circuit.name || circuitId;
                             const badgeSlot = document.createElement('div');
+                            badgeSlot.className = 'flex items-center gap-1';
                             const isOfficial = circuit.official === true;
                             const canEdit = Boolean(window.isPitAdmin || (!isOfficial && circuit.ownerUid && circuit.ownerUid === window.currentUserUid));
                             const badge = document.createElement('span');
                             badge.className = `inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${isOfficial ? 'bg-emerald-500/20 text-emerald-300' : 'bg-cyan-500/20 text-cyan-300'}`;
                             badge.textContent = isOfficial ? 'OFFICIAL' : circuit.ownerUid === window.currentUserUid ? 'MINE' : '-';
                             badgeSlot.appendChild(badge);
+                            if (circuit.hasRealDemo === true) {
+                                const demoBadge = document.createElement('span');
+                                demoBadge.className = 'inline-flex rounded-full bg-cyan-500/20 px-2 py-0.5 text-[10px] font-bold text-cyan-300';
+                                demoBadge.textContent = 'REAL DEMO';
+                                demoBadge.title = 'Real telemetry demo available';
+                                badgeSlot.appendChild(demoBadge);
+                            }
                             header.append(title, badgeSlot);
                             const preview = document.createElement('canvas');
                             preview.className = 'circuit-card-canvas w-full h-36 bg-slate-900 rounded-lg border border-slate-700/80 block my-3';
