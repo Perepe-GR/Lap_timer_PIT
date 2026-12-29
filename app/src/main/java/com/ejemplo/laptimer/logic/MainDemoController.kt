@@ -151,7 +151,7 @@ private fun MainActivity.startDemoWithCircuit(selected: Circuit?) {
     lastFinalShown = false
     simNowMs = 0L
     pendingSwap = null
-    if (selected == null) DemoCircuit.init(this) else DemoCircuit.initWithCircuit(selected)
+    if (selected == null) DemoCircuit.init(this) else DemoCircuit.initWithCircuit(selected, this)
     circuit = DemoCircuit.circuit
     engine = buildEngine(DemoCircuit.circuit, false)
     lastState = null

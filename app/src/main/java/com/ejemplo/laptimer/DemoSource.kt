@@ -37,9 +37,10 @@ class DemoSource(
     private var mergeStartX = 0.0
     private var mergeStartY = 0.0
     private var mergeStartHeading = 0.0
+    private var replayIdx = 0
 
-    val pitBusy: Boolean get() = pitReq || pitPhase != 0
-    val inPitLane: Boolean get() = pitPhase == 1 || pitPhase == 2
+    val pitBusy: Boolean get() = if (DemoRealReplay.active) pitReq || DemoPitBlender.active else pitReq || pitPhase != 0
+    val inPitLane: Boolean get() = if (DemoRealReplay.active) DemoPitBlender.active else pitPhase == 1 || pitPhase == 2
 
     fun requestPit(stopMs: Long) {
         if (!DemoCircuit.hasPitLane) return
@@ -48,7 +49,7 @@ class DemoSource(
     }
 
     fun releasePit() {
-        if (pitPhase == 2) stoppedMs = stopSimMs
+        if (!DemoRealReplay.active && pitPhase == 2) stoppedMs = stopSimMs
     }
 
     private companion object {
@@ -59,14 +60,48 @@ class DemoSource(
     private val tick = object : Runnable {
         override fun run() {
             if (!running) return
+            if (DemoRealReplay.active) {
+                val dt = replayTick()
+                if (dt <= 0L) { stop(); return }
+                handler.postDelayed(this, maxOf(5L, dt / factor))
+                return
+            }
             val f = factor
             for (i in 0 until f) step(i == f - 1)
             handler.postDelayed(this, 40)
         }
     }
 
+    private fun replayTick(): Long {
+        val n = DemoRealReplay.size()
+        if (n < 2) return 0L
+        if (replayIdx !in 0 until n) replayIdx = 0
+        val dt = DemoRealReplay.dtMs.getOrElse(replayIdx) { 40L }.coerceAtLeast(10L)
+        clockMs += dt
+        if (pitReq && !DemoPitBlender.active && DemoPitBlender.requestPit(stopSimMs)) {
+            pitReq = false
+            replayIdx = DemoPitBlender.entryIdx.coerceIn(0, n - 1)
+        }
+        if (DemoPitBlender.active) {
+            val pose = DemoPitBlender.step(dt)
+            pose?.let { emit(it.lat, it.lon, it.speedKmh.toDouble(), it.courseDeg) }
+            if (!DemoPitBlender.active) replayIdx = DemoPitBlender.resumeIndex.coerceIn(0, n - 1)
+            return dt
+        }
+        val i = replayIdx
+        emit(DemoRealReplay.lats[i], DemoRealReplay.lons[i], DemoRealReplay.kmhs[i].toDouble(), DemoRealReplay.courseDeg(i))
+        replayIdx = (i + 1) % n
+        return dt
+    }
+
+    private fun emit(lat: Double, lon: Double, kmh: Double, course: Double) {
+        sink(NmeaEvent.Position(lat, lon, kmh, course, clockMs), true)
+    }
+
     fun start() {
         running = true
+        replayIdx = 0
+        if (DemoRealReplay.active) DemoPitBlender.reset()
         handler.post(tick)
     }
 
@@ -77,80 +112,46 @@ class DemoSource(
 
     private fun step(render: Boolean) {
         val idx = floor(sTotal / DemoCircuit.LENGTH).toInt()
-        if (idx != lapIdx) {
-            lapIdx = idx
-            pace = 1.0 + (rnd.nextGaussian() * 0.012).coerceIn(-0.03, 0.03)
-        }
+        if (idx != lapIdx) { lapIdx = idx; pace = 1.0 + (rnd.nextGaussian() * 0.012).coerceIn(-0.03, 0.03) }
         val lapBase = floor(sTotal / DemoCircuit.LENGTH) * DemoCircuit.LENGTH
         val local = sTotal - lapBase
         var v = DemoCircuit.speedMs(sTotal) * pace
-
-        var inPitTrack = false
-        var x = 0.0
-        var y = 0.0
-        var course = 0.0
-
+        var inPitTrack = false; var x = 0.0; var y = 0.0; var course = 0.0
         when (pitPhase) {
-            0 -> {
-                if (pitReq && local >= 685.0 && local < 710.0) {
-                    pitPhase = 1
-                    pitDist = 0.0
-                    pitV = v
-                    inPitTrack = true
-                } else if (rampV < 90.0) {
-                    rampV += 3.0 * 0.04
-                    if (rampV >= v) rampV = 99.0 else v = rampV
-                }
+            0 -> if (pitReq && local >= 685.0 && local < 710.0) {
+                pitPhase = 1; pitDist = 0.0; pitV = v; inPitTrack = true
+            } else if (rampV < 90.0) {
+                rampV += 3.0 * 0.04; if (rampV >= v) rampV = 99.0 else v = rampV
             }
             1 -> {
                 inPitTrack = true
                 val d = BOX_STOP_U - pitDist
-                val vStop = sqrt(2.0 * 3.0 * max(d, 0.0))
-                val target = min(PIT_V, vStop)
+                val target = min(PIT_V, sqrt(2.0 * 3.0 * max(d, 0.0)))
                 pitV = if (pitV > target) max(target, pitV - 4.0 * 0.04) else min(target, pitV + 2.0 * 0.04)
-                v = pitV
-                pitDist += v * 0.04
+                v = pitV; pitDist += v * 0.04
                 if (d <= 0.2 || pitDist >= BOX_STOP_U) {
-                    v = 0.0
-                    pitV = 0.0
-                    stoppedMs = 0L
-                    pitPhase = 2
-                    pitDist = BOX_STOP_U
+                    v = 0.0; pitV = 0.0; stoppedMs = 0L; pitPhase = 2; pitDist = BOX_STOP_U
                 }
             }
             2 -> {
-                inPitTrack = true
-                v = 0.0
-                stoppedMs += 40L
-                if (stoppedMs >= stopSimMs) {
-                    pitV = 0.0
-                    pitPhase = 3
-                }
+                inPitTrack = true; v = 0.0; stoppedMs += 40L
+                if (stoppedMs >= stopSimMs) { pitV = 0.0; pitPhase = 3 }
             }
             3 -> {
                 inPitTrack = true
-                pitV = min(PIT_V, pitV + 2.5 * 0.04)
-                v = pitV
-                pitDist += v * 0.04
+                pitV = min(PIT_V, pitV + 2.5 * 0.04); v = pitV; pitDist += v * 0.04
                 if (pitDist >= DemoCircuit.PIT_LENGTH) {
-                    pitPhase = 4 // Smooth merge / tweening phase
-                    mergeT = 0.0
+                    pitPhase = 4; mergeT = 0.0
                     val pEnd = DemoCircuit.pitPose(DemoCircuit.PIT_LENGTH)
-                    mergeStartX = pEnd[0]
-                    mergeStartY = pEnd[1]
-                    mergeStartHeading = pEnd[2]
+                    mergeStartX = pEnd[0]; mergeStartY = pEnd[1]; mergeStartHeading = pEnd[2]
                     inPitTrack = false
                 }
             }
             4 -> {
-                // Smooth interpolation between pit lane exit and main circuit trace
-                mergeT += 0.04 / 1.5 // 1.5 seconds transition
+                mergeT += 0.04 / 1.5
                 v = 10.0
                 if (mergeT >= 1.0) {
-                    pitPhase = 0
-                    pitReq = false
-                    rampV = pitV
-                    sTotal = lapBase + DemoCircuit.LENGTH + 20.0
+                    pitPhase = 0; pitReq = false; rampV = pitV; sTotal = lapBase + DemoCircuit.LENGTH + 20.0
                 } else {
                     val pTarget = DemoCircuit.pose(lapBase + DemoCircuit.LENGTH + 20.0)
                     x = (1.0 - mergeT) * mergeStartX + mergeT * pTarget[0]
@@ -159,15 +160,9 @@ class DemoSource(
                 }
             }
         }
-
         if (pitPhase != 4) {
-            if (!inPitTrack) {
-                sTotal += v * 0.04
-            } else {
-                sTotal += (v * 0.5) * 0.04
-            }
+            sTotal += if (inPitTrack) (v * 0.5) * 0.04 else v * 0.04
             clockMs += 40
-
             val p = if (inPitTrack) DemoCircuit.pitPose(pitDist) else DemoCircuit.pose(sTotal)
             x = p[0] + rnd.nextGaussian() * 0.3
             y = p[1] + rnd.nextGaussian() * 0.3
@@ -177,14 +172,7 @@ class DemoSource(
             x += rnd.nextGaussian() * 0.3
             y += rnd.nextGaussian() * 0.3
         }
-
-        val ev = NmeaEvent.Position(
-            lat = DemoCircuit.frame.lat(y),
-            lon = DemoCircuit.frame.lon(x),
-            speedKmh = v * 3.6 + rnd.nextGaussian() * 0.3,
-            courseDeg = course,
-            timeMs = clockMs
-        )
-        sink(ev, render)
+        sink(NmeaEvent.Position(DemoCircuit.frame.lat(y), DemoCircuit.frame.lon(x),
+            v * 3.6 + rnd.nextGaussian() * 0.3, course, clockMs), render)
     }
 }

@@ -17,8 +17,10 @@ object DemoCircuit {
     private val pitCoords = ArrayList<Pair<Double, Double>>()
     private val pitDists = ArrayList<Double>()
     private var initialized = false
+    private var appContext: Context? = null
 
     fun init(context: Context) {
+        appContext = context
         if (initialized) return
         try {
             val root = JSONObject(context.resources.openRawResource(R.raw.demo_circuit).bufferedReader().use { it.readText() })
@@ -44,15 +46,19 @@ object DemoCircuit {
             initWithCircuit(Circuit(NAME, GatePoint(42.260149,3.11234,0.0,2.0,2.0), emptyList()))
             initialized = true
         }
+        DemoRealReplay.clear()
     }
 
-    fun initWithCircuit(c: Circuit) {
+    fun initWithCircuit(c: Circuit, ctx: Context? = appContext) {
+        if (ctx != null) appContext = ctx.applicationContext
         circuit = c; NAME = c.name; val path = DemoPathBuilder.build(c)
         frame = path.frame; trackCoords.clear(); trackCoords.addAll(path.trackPoints)
         trackDists.clear(); trackDists.addAll(path.cumDist); speeds.clear(); speeds.addAll(path.speedsMs)
         pitCoords.clear(); pitCoords.addAll(path.pitPoints); pitDists.clear(); pitDists.addAll(path.pitCumDist)
         LENGTH = trackDists.lastOrNull() ?: 0.0; PIT_LENGTH = pitDists.lastOrNull() ?: 0.0
-        hasPitLane = path.hasPitLane; initialized = true
+        hasPitLane = path.hasPitLane
+        appContext?.let { DemoRealReplay.loadForCircuit(it, c) }
+        initialized = true
     }
 
     private fun wrap(s: Double) = if (LENGTH > 0) ((s % LENGTH) + LENGTH) % LENGTH else 0.0

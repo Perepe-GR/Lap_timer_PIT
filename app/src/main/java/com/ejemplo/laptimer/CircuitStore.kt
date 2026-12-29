@@ -167,4 +167,10 @@ class CircuitStore(private val context: Context) {
         get() = prefs.getString("activo", null)
         set(value) { prefs.edit().putString("activo", value).apply() }
     fun loadActive(): Circuit? { val n = activeName ?: return null; return list().firstOrNull { it.name == n } }
+
+    companion object {
+        /** Normalizes a circuit name into the Firebase/local demo key. */
+        fun keyOf(name: String): String =
+            name.lowercase().replace(Regex("[^a-z0-9]"), "_").ifBlank { "circuit" }
+    }
 }

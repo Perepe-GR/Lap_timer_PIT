@@ -24,11 +24,14 @@ MIN_LAP_MS = 10000.0
 STOP_SPEED_KMH = 5.0
 
 COLUMN_ALIASES = {
-    "time": ("time_ms", "timems", "t_ms", "tms", "time", "t", "timestamp", "rawtimems", "ts"),
+    "time": ("time_ms", "timems", "t_ms", "tms", "time", "t", "timestamp", "rawtimems", "ts",
+             "elapsedrealtimems", "timestamputc"),
     "lat": ("lat", "latitude", "gps_lat", "latitud"),
     "lon": ("lon", "lng", "longitude", "gps_lon", "longitud"),
-    "speed": ("speedkmh", "speed_kmh", "speed", "speedkm", "spd", "vel", "v"),
+    "speed": ("speedkmh", "speed_kmh", "speed", "speedkm", "spd", "vel", "v", "kmh"),
 }
+REQUIRED_COLUMNS = ("time", "lat", "lon", "speed")
+PRESERVED_KEYS = ("boxesEntrada", "boxesSalida", "paddock")
 
 
 class Frame:
@@ -77,10 +80,10 @@ def read_rows(csv_path):
         except StopIteration:
             return rows
         mapping = detect_columns(first)
-        has_header = len(mapping) == 4
+        has_header = all(key in mapping for key in REQUIRED_COLUMNS)
         if has_header:
             data_iter = reader
-            t_i, lat_i, lon_i, spd_i = (mapping[k] for k in ("time", "lat", "lon", "speed"))
+            t_i, lat_i, lon_i, spd_i = (mapping[k] for k in REQUIRED_COLUMNS)
         else:
             data_iter = [first] + list(reader)
             t_i, lat_i, lon_i, spd_i = 0, 1, 2, 3
@@ -113,6 +116,17 @@ def load_circuit(path):
         geo = doc
         mode = "plain"
     return doc, geo, mode
+
+
+def collect_extras(*sources):
+    """Collects pit/paddock geometry from the input document so it survives refinement."""
+    extras = {}
+    for src in sources:
+        if isinstance(src, dict):
+            for key in PRESERVED_KEYS:
+                if key not in extras and key in src:
+                    extras[key] = src[key]
+    return extras
 
 
 def polyline_lengths(points):
@@ -227,6 +241,7 @@ def build_points(lap, snap_close=False):
     pts = []
     prev_t = lap[0]["t"]
     for i, r in enumerate(lap):
+        # Keep the native per-row dtMs from the telemetry log (no fixed-rate resampling).
         dt = 0.0 if i == 0 else r["t"] - prev_t
         dt = max(0.0, dt)
         prev_t = r["t"]
@@ -291,6 +306,7 @@ def main():
         print("Not enough telemetry rows in CSV")
         return 1
     doc, geo, mode = load_circuit(args.circuit_json)
+    extras = collect_extras(geo, doc)
     frame = Frame(geo["meta"]["lat"], geo["meta"]["lon"])
 
     base_latlon = [[p[0], p[1]] for p in geo.get("centerline") or []]
@@ -321,12 +337,16 @@ def main():
         refined = [[r["lat"], r["lon"]] for r in clean_laps[0]]
     geo["centerline"] = [[round(lat, 7), round(lon, 7)] for lat, lon in refined]
     geo["centerlineAuto"] = False
+    for key, value in extras.items():
+        geo[key] = value
     if mode == "geojson-string":
         doc["geojson"] = json.dumps(geo)
     elif mode == "geojson-dict":
         doc["geojson"] = geo
     else:
         doc = geo
+    for key, value in extras.items():
+        doc[key] = value
 
     demo_rows = []
     for lap in clean_laps:
