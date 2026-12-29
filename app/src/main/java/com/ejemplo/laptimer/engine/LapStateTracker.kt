@@ -31,6 +31,7 @@ internal class LapStateTracker(
     var gapWarning = false; private set
     var gapInvalid = false; private set
     private var centerlinePoints = initialCenterline
+    private val anchorCenterline: List<LatLon>? = initialCenterline?.toList()
     private var trackCenterline = LapEvaluator.buildCenterline(centerlinePoints, frame, circuit)
     private var syntheticReference = false
     private val sectorCalculator = SectorCalculator(n, histBest, sessBest)
@@ -111,13 +112,13 @@ internal class LapStateTracker(
     private fun finishNormalLap(start: Double, time: Double, lap: Long, x: Double, y: Double, flag: GapFlag, onCenterline: (List<LatLon>) -> Unit, emit: (LapResult) -> Unit) {
         lastLapMs = lap; lapsCompleted++; trace.add(RefSample(lap, x, y))
         val copy = ArrayList(trace); val oldBest = bestLapMs; val deltaMs = oldBest?.let { lap - it }
-        val (isBest, updateSectors, updatedCl) = LapEvaluator.evaluateNormalLap(n, lap, oldBest, splits, copy, refSamples, invalid, gapInvalid, gapWarning, canSynthesizeCenterline, centerlinePoints, frame)
+        val (isBest, updateSectors, updatedCl) = LapEvaluator.evaluateNormalLap(n, lap, oldBest, splits, copy, refSamples, invalid, gapInvalid, gapWarning, canSynthesizeCenterline, centerlinePoints, frame, anchorCenterline)
         if (updateSectors) for (i in splits.indices) if (splits[i] < sessBest[i]) sessBest[i] = splits[i]
         updatedCl?.let { centerlinePoints = it; trackCenterline = LapEvaluator.buildCenterline(it, frame, circuit); onCenterline(it) }
         val cleanLap = !invalid && !gapInvalid && !gapWarning && splits.size == n && splits.all { it > 0L }
         if (cleanLap && special == 0 && circuit.hasCenterline && !circuit.centerlineAuto && centerlinePoints != null && copy.size >= 2) {
             val realLine = copy.map { LatLon(frame.lat(it.y), frame.lon(it.x)) }
-            val refined = CenterlineRefiner.refineBounded(centerlinePoints!!, realLine)
+            val refined = CenterlineRefiner.refineBounded(anchorCenterline ?: centerlinePoints!!, realLine)
             centerlinePoints = refined
             trackCenterline = LapEvaluator.buildCenterline(refined, frame, circuit)
             onCenterline(refined)

@@ -28,6 +28,14 @@ object CircuitSerializer {
             o.put("centerline", ca)
             if (circuit.centerlineAuto) o.put("centerlineAuto", true)
         }
+        val demo = circuit.demo
+        if (demo.hasRealDemo || demo.demoUpdatedAt != 0L || demo.bestOverallLapMs != null) {
+            val d = JSONObject()
+            d.put("hasRealDemo", demo.hasRealDemo)
+            d.put("demoUpdatedAt", demo.demoUpdatedAt)
+            demo.bestOverallLapMs?.let { d.put("bestOverallLapMs", it) }
+            o.put("demo", d)
+        }
         return o.toString(2)
     }
 
@@ -76,12 +84,20 @@ object CircuitSerializer {
                 cl.add(LatLon(v.getDouble(0), v.getDouble(1)))
             }
         }
+        val demoObj = o.optJSONObject("demo")
+        val demo = if (demoObj == null) CircuitDemoState() else CircuitDemoState(
+            demoObj.optBoolean("hasRealDemo", false),
+            demoObj.optLong("demoUpdatedAt", 0L),
+            if (demoObj.has("bestOverallLapMs") && !demoObj.isNull("bestOverallLapMs"))
+                demoObj.getLong("bestOverallLapMs") else null
+        )
         return Circuit(
             o.getString("nombre"), pointFromJson(o.getJSONObject("meta")),
             list, pin, pout, pad, cl, o.optBoolean("centerlineAuto", false),
             o.optString("ownerUid").takeIf { it.isNotBlank() && it != "null" },
             o.optBoolean("official", false),
-            o.optString("coverUrl").takeIf { it.isNotBlank() && it != "null" }
+            o.optString("coverUrl").takeIf { it.isNotBlank() && it != "null" },
+            demo
         )
     }
 

@@ -15,18 +15,20 @@ object TrackEnvelopeSynthesizer {
     fun synthesize(
         samples: List<RefSample>,
         frame: LocalFrame,
-        existing: List<LatLon>? = null
+        existing: List<LatLon>? = null,
+        anchor: List<LatLon>? = null
     ): List<LatLon> {
         if (samples.size < 5) return existing ?: emptyList()
 
-        // 1. Primera aproximació: si no hi ha línia existent, convertim la traça filtrada a LatLon
+        // First pass: when no centerline exists, build one from the filtered trace.
         if (existing == null || existing.size < 3) {
             val decimated = decimateTrace(samples, frame, minStepM = 8.0)
             return smoothPoints(decimated)
         }
 
-        // 2. Refinament amb l'eix existent
-        val centerline = TrackCenterline(existing, frame)
+        // Refine against the immutable anchor when available to avoid lateral drift.
+        val base = anchor?.takeIf { it.size >= 3 } ?: existing
+        val centerline = TrackCenterline(base, frame)
         val nBuckets = (centerline.totalLengthM / 10.0).toInt().coerceAtLeast(10)
         val bucketStep = centerline.totalLengthM / nBuckets
 
@@ -44,9 +46,9 @@ object TrackEnvelopeSynthesizer {
             if (proj.d > dMax[bIdx]) dMax[bIdx] = proj.d
         }
 
-        // Calculem la correcció lateral mitjana dOffset = (dMin + dMax) / 2
-        val adjusted = ArrayList<LatLon>(existing.size)
-        for (pt in existing) {
+        // Average lateral correction dOffset = (dMin + dMax) / 2 per bucket.
+        val adjusted = ArrayList<LatLon>(base.size)
+        for (pt in base) {
             val x = frame.x(pt.lon)
             val y = frame.y(pt.lat)
             val proj = centerline.project(x, y)
@@ -62,7 +64,8 @@ object TrackEnvelopeSynthesizer {
             }
         }
 
-        return smoothPoints(adjusted)
+        val smoothed = smoothPoints(adjusted)
+        return if (anchor != null && anchor.size >= 3) CenterlineRefiner.clampToAnchor(anchor, smoothed) else smoothed
     }
 
     fun traceDistanceM(samples: List<RefSample>): Double {

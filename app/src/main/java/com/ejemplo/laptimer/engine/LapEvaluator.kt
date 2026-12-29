@@ -30,7 +30,8 @@ internal object LapEvaluator {
         hasGapWarning: Boolean,
         canSynthesizeCenterline: Boolean,
         centerlinePoints: List<LatLon>?,
-        frame: LocalFrame
+        frame: LocalFrame,
+        anchorCenterline: List<LatLon>? = null
     ): LapEvalResult {
         val allSectorsValid = splits.size == n && splits.all { it > 0L }
         val traceDist = TrackEnvelopeSynthesizer.traceDistanceM(trace)
@@ -41,7 +42,7 @@ internal object LapEvaluator {
         val isBest = noCriticalGaps && allSectorsValid && traceDistValid && (bestLapMs == null || lapMs < bestLapMs)
 
         val updatedCl = if (canSynthesizeCenterline && noCriticalGaps && allSectorsValid && trace.size >= 10 && traceDist >= 50.0) {
-            TrackEnvelopeSynthesizer.synthesize(trace, frame, centerlinePoints).takeIf { it.size >= 3 }
+            TrackEnvelopeSynthesizer.synthesize(trace, frame, centerlinePoints, anchorCenterline).takeIf { it.size >= 3 }
         } else {
             null
         }
