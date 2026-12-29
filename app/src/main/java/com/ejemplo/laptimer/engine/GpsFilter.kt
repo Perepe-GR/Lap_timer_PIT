@@ -1,6 +1,11 @@
 package com.ejemplo.laptimer.engine
 
 class GpsFilter {
+    companion object {
+        private const val MAX_HDOP = 3.5
+        private const val MAX_IMPLIED_SPEED_MS = 45.0
+    }
+
     private var lastRaw: Long? = null
     private var dayOffset = 0L
     private var prevLat: Double? = null
@@ -14,18 +19,26 @@ class GpsFilter {
         return rawTimeMs + dayOffset
     }
 
-    fun isFixPlausible(lat: Double, lon: Double, speedKmh: Double, timeMs: Long): Boolean {
+    fun isFixPlausible(lat: Double, lon: Double, speedKmh: Double, timeMs: Long, hdop: Double = 0.0): Boolean {
         // Hard ceiling at 330.0 km/h
         if (speedKmh > 330.0) return false
+        // Cold-start GNSS convergence guard: reject poor geometry fixes.
+        if (hdop > 0.0 && hdop > MAX_HDOP) return false
 
         val lastLat = prevLat
         val lastLon = prevLon
         val lastT = prevMs
         if (lastLat != null && lastLon != null && lastT != null) {
             val dtMs = timeMs - lastT
-            if (dtMs in 1..400) {
-                // Reject spatial teleportation jumps (> 42.0m in < 400ms, max physical movement at 330 km/h)
+            // Ignore duplicated or stale timestamps.
+            if (dtMs <= 0L) return false
+            if (dtMs <= 400L) {
                 val dist = distanceM(lastLat, lastLon, lat, lon)
+                // Cold-start guard: reject fixes whose implied speed between consecutive
+                // samples exceeds maxOf(speedMs * 2.5, 45.0) m/s (~162 km/h).
+                val impliedMs = dist / (dtMs / 1000.0)
+                if (impliedMs > maxOf(speedKmh / 3.6 * 2.5, MAX_IMPLIED_SPEED_MS)) return false
+                // Reject spatial teleportation jumps (> 42.0m in < 400ms, max physical movement at 330 km/h)
                 if (dist > 42.0) return false
             }
         }

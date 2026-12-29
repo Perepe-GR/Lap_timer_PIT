@@ -1,5 +1,6 @@
 package com.ejemplo.laptimer
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -144,6 +145,7 @@ class MainActivity : AppCompatActivity() {
         engine?.outlapCounts = settings.outlapCounts
         engine?.inlapCounts = settings.inlapCounts
         connectGps(); link?.start(); renderNet()
+        if (::imuSensorManager.isInitialized) { syncDisplayRotation(); imuSensorManager.start() }
         tickHandler.post(tick)
     }
 
@@ -155,6 +157,7 @@ class MainActivity : AppCompatActivity() {
         if (demoActive) stopDemo()
         if (hasFix && !demoActive) store.saveLastPosition(lastLat, lastLon)
         disconnectGps()
+        if (::imuSensorManager.isInitialized) imuSensorManager.stop()
         super.onPause()
     }
 
@@ -164,8 +167,14 @@ class MainActivity : AppCompatActivity() {
         debugLogger.stopSession()
         unregisterReceiver(usbSerialManager.permissionReceiver)
         usbSerialManager.shutdown()
+        if (::imuSensorManager.isInitialized) imuSensorManager.stop()
         engineThread.quitSafely()
         super.onDestroy()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::imuSensorManager.isInitialized) syncDisplayRotation()
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {

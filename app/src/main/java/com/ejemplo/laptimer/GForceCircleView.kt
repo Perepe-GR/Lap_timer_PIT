@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.util.AttributeSet
 import android.view.View
 import java.util.Arrays
+import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.min
@@ -15,8 +16,9 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Custom View for rendering motorsport Friction Circle / G-G Diagram (Lateral vs Longitudinal Acceleration)
- * with a directional session peak G-force dotted polygon envelope.
+ * Motorsport G-G diagram (friction circle): lateral acceleration on X, longitudinal on Y,
+ * 0.5G/1.0G/1.5G rings and a 36-sector directional peak envelope. Strokes, text sizes and
+ * margins scale with resources.displayMetrics.density; the G dot is clamped inside the 1.5G ring.
  */
 class GForceCircleView @JvmOverloads constructor(
     context: Context,
@@ -24,41 +26,31 @@ class GForceCircleView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
-    private val accentColor = ThemeManager.getTheme(context).accent
+    private val accent = ThemeManager.getTheme(context).accent
+    private val density = resources.displayMetrics.density
 
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ThemeColors.ring
-        style = Paint.Style.STROKE
-        strokeWidth = 3f
+        color = ThemeColors.ring; style = Paint.Style.STROKE; strokeWidth = 2f * density
     }
-
     private val axisPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ThemeColors.axis
-        style = Paint.Style.STROKE
-        strokeWidth = 2f
+        color = ThemeColors.axis; style = Paint.Style.STROKE; strokeWidth = 1.5f * density
     }
-
-    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ThemeColors.label
-        textSize = 28f
-        textAlign = Paint.Align.CENTER
+    private val ringLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ThemeColors.label; textAlign = Paint.Align.CENTER; textSize = 9f * density
     }
-
+    private val axisLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ThemeColors.label; textAlign = Paint.Align.CENTER; textSize = 11f * density
+        isFakeBoldText = true
+    }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = accentColor
-        style = Paint.Style.FILL
+        color = accent; style = Paint.Style.FILL
     }
-
     private val dotGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ThemeColors.withAlpha(accentColor, 64)
-        style = Paint.Style.FILL
+        color = ThemeColors.withAlpha(accent, 64); style = Paint.Style.FILL
     }
-
-    private val peakRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ThemeColors.danger
-        style = Paint.Style.STROKE
-        strokeWidth = 4f
-        pathEffect = DashPathEffect(floatArrayOf(12f, 12f), 0f)
+    private val peakPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ThemeColors.danger; style = Paint.Style.STROKE; strokeWidth = 3f * density
+        pathEffect = DashPathEffect(floatArrayOf(8f * density, 8f * density), 0f)
     }
 
     @Volatile
@@ -75,15 +67,11 @@ class GForceCircleView @JvmOverloads constructor(
     fun updateGForce(latG: Float, longG: Float) {
         gLat = latG
         gLong = longG
-
         val r = sqrt(latG * latG + longG * longG)
         if (r > 0.05f && r < maxG * 2f) {
-            val angle = atan2(longG, latG)
-            var sectorIdx = ((angle + Math.PI.toFloat()) / (2f * Math.PI.toFloat()) * numSectors).toInt()
-            sectorIdx = sectorIdx.coerceIn(0, numSectors - 1)
-            if (r > sectorMaxGs[sectorIdx]) {
-                sectorMaxGs[sectorIdx] = r.coerceAtMost(maxG * 1.5f)
-            }
+            val idx = ((atan2(longG, latG) + Math.PI.toFloat()) / (2f * Math.PI.toFloat()) * numSectors)
+                .toInt().coerceIn(0, numSectors - 1)
+            if (r > sectorMaxGs[idx]) sectorMaxGs[idx] = r.coerceAtMost(maxG * 1.5f)
         }
         postInvalidateOnAnimation()
     }
@@ -97,58 +85,48 @@ class GForceCircleView @JvmOverloads constructor(
         super.onDraw(canvas)
         val cx = width / 2f
         val cy = height / 2f
-        val maxRadius = (min(width, height) / 2f) * 0.85f
+        val radius = min(width, height) / 2f - 16f * density
+        if (radius <= 0f) return
 
-        // Draw concentric G-rings (0.5G, 1.0G, 1.5G)
-        val ring1 = maxRadius * (0.5f / maxG)
-        val ring2 = maxRadius * (1.0f / maxG)
-        val ring3 = maxRadius
+        canvas.drawCircle(cx, cy, radius * (0.5f / maxG), ringPaint)
+        canvas.drawCircle(cx, cy, radius * (1.0f / maxG), ringPaint)
+        canvas.drawCircle(cx, cy, radius, ringPaint)
+        drawPeakEnvelope(canvas, cx, cy, radius)
+        canvas.drawLine(cx - radius, cy, cx + radius, cy, axisPaint)
+        canvas.drawLine(cx, cy - radius, cx, cy + radius, axisPaint)
 
-        canvas.drawCircle(cx, cy, ring1, ringPaint)
-        canvas.drawCircle(cx, cy, ring2, ringPaint)
-        canvas.drawCircle(cx, cy, ring3, ringPaint)
+        canvas.drawText("ACCEL", cx, cy - radius - 2f * density, axisLabelPaint)
+        canvas.drawText("BRAKE", cx, cy + radius + 12f * density, axisLabelPaint)
+        canvas.drawText("L", cx - radius - 8f * density, cy + 4f * density, axisLabelPaint)
+        canvas.drawText("R", cx + radius + 8f * density, cy + 4f * density, axisLabelPaint)
+        drawRingLabel(canvas, cx, cy, radius * (0.5f / maxG), "0.5G")
+        drawRingLabel(canvas, cx, cy, radius * (1.0f / maxG), "1.0G")
+        drawRingLabel(canvas, cx, cy, radius, String.format(Locale.US, "%.1fG", maxG))
 
-        // Draw Directional Peak Dotted Polygon Envelope
+        val px = cx + (gLat / maxG).coerceIn(-1f, 1f) * radius
+        val py = cy - (gLong / maxG).coerceIn(-1f, 1f) * radius
+        canvas.drawCircle(px, py, 12f * density, dotGlowPaint)
+        canvas.drawCircle(px, py, 5f * density, dotPaint)
+    }
+
+    private fun drawRingLabel(canvas: Canvas, cx: Float, cy: Float, r: Float, label: String) {
+        if (r <= 0f) return
+        val diag = r * 0.70711f
+        canvas.drawText(label, cx + diag, cy - diag, ringLabelPaint)
+    }
+
+    private fun drawPeakEnvelope(canvas: Canvas, cx: Float, cy: Float, radius: Float) {
         val path = Path()
         var hasPoints = false
         for (i in 0 until numSectors) {
             val maxR = sectorMaxGs[i]
             if (maxR > 0f) {
                 val theta = (i.toFloat() / numSectors) * 2f * Math.PI.toFloat() - Math.PI.toFloat()
-                val latDir = cos(theta)
-                val longDir = sin(theta)
-                val px = cx + (latDir * maxR / maxG) * maxRadius
-                val py = cy - (longDir * maxR / maxG) * maxRadius
-
-                if (!hasPoints) {
-                    path.moveTo(px, py)
-                    hasPoints = true
-                } else {
-                    path.lineTo(px, py)
-                }
+                val px = cx + cos(theta) * (maxR / maxG) * radius
+                val py = cy - sin(theta) * (maxR / maxG) * radius
+                if (hasPoints) path.lineTo(px, py) else { path.moveTo(px, py); hasPoints = true }
             }
         }
-        if (hasPoints) {
-            path.close()
-            canvas.drawPath(path, peakRingPaint)
-        }
-
-        // Draw Crosshair Axes
-        canvas.drawLine(cx - maxRadius, cy, cx + maxRadius, cy, axisPaint)
-        canvas.drawLine(cx, cy - maxRadius, cx, cy + maxRadius, axisPaint)
-
-        // Ring Labels
-        canvas.drawText("0.5G", cx + ring1 + 10f, cy - 6f, labelPaint)
-        canvas.drawText("1.0G", cx + ring2 + 10f, cy - 6f, labelPaint)
-        canvas.drawText("1.5G", cx + ring3 - 30f, cy - 6f, labelPaint)
-
-        // Calculate G-force dot position
-        // gLat (+ = Right, - = Left), gLong (+ = Accel [Up], - = Brake [Down])
-        val px = cx + (gLat / maxG) * maxRadius
-        val py = cy - (gLong / maxG) * maxRadius
-
-        // Draw Glow and Dot
-        canvas.drawCircle(px, py, 24f, dotGlowPaint)
-        canvas.drawCircle(px, py, 12f, dotPaint)
+        if (hasPoints) { path.close(); canvas.drawPath(path, peakPaint) }
     }
 }

@@ -40,11 +40,11 @@ class LapEngine(private val circuit: Circuit, initial: Persisted? = null) {
     @Synchronized fun persistData(): PersistData = tracker.persist()
 
     @Synchronized
-    fun onFix(lat: Double, lon: Double, speedKmh: Double, rawTimeMs: Long): EngineState {
+    fun onFix(lat: Double, lon: Double, speedKmh: Double, rawTimeMs: Long, hdop: Double = 0.0): EngineState {
         latestImu.getAndSet(null)?.let { imuFusion.onImuSample(it) }
         val time = gapHandler.adjust(gpsFilter.filterTime(rawTimeMs)); val gap = gapHandler.state()
         tracker.setGap(gap)
-        if (!gpsFilter.isFixPlausible(lat, lon, speedKmh, time)) {
+        if (!gpsFilter.isFixPlausible(lat, lon, speedKmh, time, hdop)) {
             val current = tracker.lapStart?.let { (time - it).roundToLong() }
             return tracker.state(current, null, 0.0, speedKmh, time, gap)
         }

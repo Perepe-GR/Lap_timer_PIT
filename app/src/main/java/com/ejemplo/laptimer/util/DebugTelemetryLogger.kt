@@ -24,7 +24,7 @@ class DebugTelemetryLogger(private val context: Context) {
     companion object {
         private const val TAG = "DebugTelemetryLogger"
         private const val BUFFER_CHARS = 16 * 1024
-        private const val FLUSH_EVERY_ROWS = 64
+        private const val FLUSH_EVERY_ROWS = 25
         /** Explicit opt-in switch, disabled by default so release builds never log. */
         private const val FORCE_IN_RELEASE = false
     }
@@ -108,6 +108,8 @@ class DebugTelemetryLogger(private val context: Context) {
             val cleanMsg = message.replace(",", ";").replace("\n", " ")
             writer.write("$elapsed,$utc,$category,$cleanMsg\n")
             writer.flush()
+            // Milestone events also flush buffered telemetry rows so the context stays aligned.
+            telemetryWriter?.flush()
             Log.w(TAG, "[$category] $message")
         } catch (e: Exception) {
             Log.e(TAG, "Error writing debug event: ${e.message}")

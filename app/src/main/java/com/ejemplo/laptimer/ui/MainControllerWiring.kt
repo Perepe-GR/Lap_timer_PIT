@@ -3,7 +3,9 @@
 import com.ejemplo.laptimer.UsbSerialConfig
 
 import android.content.IntentFilter
+import android.os.Build
 import android.os.SystemClock
+import android.view.Surface
 import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
@@ -14,6 +16,22 @@ import com.ejemplo.laptimer.UsbSerialManager
 import com.ejemplo.laptimer.engine.ImuSensorManager
 import com.ejemplo.laptimer.logic.*
 import com.ejemplo.laptimer.session.*
+
+/** Current screen rotation (Surface.ROTATION_0/90/180/270) matching the GForceTracker constants. */
+fun MainActivity.currentDisplayRotation(): Int {
+    val d = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        this.display
+    } else {
+        @Suppress("DEPRECATION")
+        windowManager.defaultDisplay
+    }
+    return d?.rotation ?: Surface.ROTATION_0
+}
+
+/** Pushes the landscape screen rotation to the IMU tracker so G-G axes stay aligned. */
+fun MainActivity.syncDisplayRotation() {
+    imuSensorManager.setDisplayRotation(currentDisplayRotation())
+}
 
 fun MainActivity.setupGpsManagers() {
     usbSerialManager = UsbSerialManager(
@@ -42,6 +60,7 @@ fun MainActivity.setupGpsManagers() {
         if (!demoActive) engine?.onImu(imu)
         runOnUiThread { renderImuTelemetry(imu) }
     }
+    syncDisplayRotation()
     imuSensorManager.start()
     ContextCompat.registerReceiver(
         this,
@@ -74,6 +93,12 @@ fun MainActivity.setupClickListeners() {
         true
     }
     bindings.txtTop.setOnClickListener { if (demoActive) cycleDemoSpeed() }
+    bindings.btnZeroG.setOnClickListener { imuSensorManager.tare() }
+    bindings.btnZeroG.setOnLongClickListener {
+        imuSensorManager.resetTare()
+        bindings.gForceCircleView.resetPeak()
+        true
+    }
 
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {

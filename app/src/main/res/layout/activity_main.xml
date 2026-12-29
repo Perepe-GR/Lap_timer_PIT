@@ -615,12 +615,16 @@
                 android:visibility="gone">
 
                 <!-- Área principal: Círculo G-G de Acceleraciones XY -->
-                <LinearLayout
+                <FrameLayout
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
+                    android:layout_weight="1">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:orientation="vertical">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -658,7 +662,27 @@
                         android:textSize="16sp"
                         android:textStyle="bold"
                         android:layout_marginTop="4dp" />
-                </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Secondary manual zero: tap = tare(), long press = reset tare + peak -->
+                    <TextView
+                        android:id="@+id/btnZeroG"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="bottom|end"
+                        android:layout_margin="4dp"
+                        android:alpha="0.65"
+                        android:background="@drawable/bg_zero_button"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:paddingStart="6dp"
+                        android:paddingEnd="6dp"
+                        android:paddingTop="3dp"
+                        android:paddingBottom="3dp"
+                        android:text="ZERO"
+                        android:textColor="#94A3B8"
+                        android:textSize="10sp" />
+                </FrameLayout>
 
                 <!-- Barra Lateral Vertical Z (Impactos / Rebotes) -->
                 <LinearLayout

@@ -80,13 +80,18 @@ class CircuitCloudSync(context: Context) {
             val cover = node.optString("coverUrl", "").takeIf { it.isNotBlank() && it != "null" } ?: parsed.coverUrl
             val merged = parsed.copy(official = isOfficial, ownerUid = owner, coverUrl = cover)
             val matchingLocal = locals[merged.name]
+            // Never let a cloud sync overwrite a pilot-refined local centerline.
+            val keepLocalCenterline = matchingLocal?.centerlineAuto == true && !merged.centerlineAuto
+            val target = if (keepLocalCenterline && matchingLocal != null)
+                merged.copy(centerline = matchingLocal.centerline, centerlineAuto = true) else merged
             val remoteUpdatedAt = node.optLong("updatedAt", 0L)
-            val localUpdatedAt = store.localLastModified(merged.name)
-            val changed = matchingLocal == null || remoteUpdatedAt > localUpdatedAt ||
-                matchingLocal.signature() != merged.signature() || matchingLocal.official != merged.official ||
-                matchingLocal.ownerUid != merged.ownerUid || matchingLocal.coverUrl != merged.coverUrl
+            val localUpdatedAt = store.localLastModified(target.name)
+            val changed = matchingLocal == null ||
+                (!keepLocalCenterline && remoteUpdatedAt > localUpdatedAt) ||
+                matchingLocal.signature() != target.signature() || matchingLocal.official != target.official ||
+                matchingLocal.ownerUid != target.ownerUid || matchingLocal.coverUrl != target.coverUrl
             if (changed) {
-                store.saveLocal(merged)
+                store.saveLocal(target)
                 updatedCount++
             }
         }

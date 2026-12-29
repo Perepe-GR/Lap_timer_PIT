@@ -28,6 +28,7 @@ class MainActivityBindings(activity: Activity) {
     val txtGamifiedExecution: TextView = activity.findViewById(R.id.txtGamifiedExecution)
     val viewGForce: View = activity.findViewById(R.id.viewGForce)
     val gForceCircleView: GForceCircleView = activity.findViewById(R.id.gForceCircleView)
+    val btnZeroG: TextView = activity.findViewById(R.id.btnZeroG)
     val txtGXYValue: TextView = activity.findViewById(R.id.txtGXYValue)
     val txtGZValue: TextView = activity.findViewById(R.id.txtGZValue)
     val txtGamifiedSmoothness: TextView = activity.findViewById(R.id.txtGamifiedSmoothness)

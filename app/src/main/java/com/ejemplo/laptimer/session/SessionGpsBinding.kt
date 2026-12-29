@@ -9,7 +9,13 @@ private val arrivalWindow = java.util.ArrayDeque<Long>()
 fun MainActivity.buildEngine(c: Circuit, withHistory: Boolean): LapEngine {
     val initial = if (withHistory) statsStore.load(c, scopeKey()) else null
     val e = LapEngine(c, initial)
-    e.onLap = { r -> handleLap(r) }
+    e.onLap = { r ->
+        val imuSummary = imuSensorManager.consumeLapImuSummary()
+        if (BuildConfig.DEBUG) {
+            debugLogger.logEvent("LAP", "LAP_${r.number},ms=${r.lapMs},kind=${r.kind},best=${r.isBest},$imuSummary")
+        }
+        handleLap(r)
+    }
     e.onCenterlineUpdated = { pts ->
         val current = circuit
         if (current != null && current.signature() == c.signature()) {
@@ -20,9 +26,18 @@ fun MainActivity.buildEngine(c: Circuit, withHistory: Boolean): LapEngine {
             }
         }
     }
-    e.onBoundary = { runOnUiThread { onBoundary() } }
-    e.onPitIn = { runOnUiThread { enterPit() } }
-    e.onPitOut = { runOnUiThread { exitPit() } }
+    e.onBoundary = {
+        if (BuildConfig.DEBUG) debugLogger.logEvent("BOUNDARY", "BOUNDARY")
+        runOnUiThread { onBoundary() }
+    }
+    e.onPitIn = {
+        if (BuildConfig.DEBUG) debugLogger.logEvent("PIT", "PIT_IN")
+        runOnUiThread { enterPit() }
+    }
+    e.onPitOut = {
+        if (BuildConfig.DEBUG) debugLogger.logEvent("PIT", "PIT_OUT")
+        runOnUiThread { exitPit() }
+    }
     e.outlapCounts = settings.outlapCounts
     e.inlapCounts = settings.inlapCounts
     e.setInPit(inPit)
@@ -33,6 +48,7 @@ fun MainActivity.onPosition(ev: NmeaEvent.Position, render: Boolean) {
     lastLat = ev.lat
     lastLon = ev.lon
     lastKmh = ev.speedKmh
+    imuSensorManager.onGpsSpeed(ev.speedKmh)
     hasFix = true
     val now = SystemClock.elapsedRealtime()
     if (!demoActive) lastFixAt = now
@@ -86,7 +102,7 @@ fun MainActivity.onPosition(ev: NmeaEvent.Position, render: Boolean) {
     }
     lastRawMs = ev.timeMs
 
-    val st = engine?.onFix(ev.lat, ev.lon, ev.speedKmh, ev.timeMs)
+    val st = engine?.onFix(ev.lat, ev.lon, ev.speedKmh, ev.timeMs, if (demoActive) 0.0 else hdop)
     lastState = st
 
     if (!demoActive && st != null) {
