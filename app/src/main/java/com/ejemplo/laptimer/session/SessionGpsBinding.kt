@@ -11,9 +11,7 @@ fun MainActivity.buildEngine(c: Circuit, withHistory: Boolean): LapEngine {
     val e = LapEngine(c, initial)
     e.onLap = { r ->
         val imuSummary = imuSensorManager.consumeLapImuSummary()
-        if (BuildConfig.DEBUG) {
-            debugLogger.logEvent("LAP", "LAP_${r.number},ms=${r.lapMs},kind=${r.kind},best=${r.isBest},$imuSummary")
-        }
+        debugLogger.logEvent("LAP", "LAP_${r.number},ms=${r.lapMs},kind=${r.kind},best=${r.isBest},$imuSummary")
         handleLap(r)
     }
     e.onCenterlineUpdated = { pts ->
@@ -30,15 +28,15 @@ fun MainActivity.buildEngine(c: Circuit, withHistory: Boolean): LapEngine {
         }
     }
     e.onBoundary = {
-        if (BuildConfig.DEBUG) debugLogger.logEvent("BOUNDARY", "BOUNDARY")
+        debugLogger.logEvent("BOUNDARY", "BOUNDARY")
         runOnUiThread { onBoundary() }
     }
     e.onPitIn = {
-        if (BuildConfig.DEBUG) debugLogger.logEvent("PIT", "PIT_IN")
+        debugLogger.logEvent("PIT", "PIT_IN")
         runOnUiThread { enterPit() }
     }
     e.onPitOut = {
-        if (BuildConfig.DEBUG) debugLogger.logEvent("PIT", "PIT_OUT")
+        debugLogger.logEvent("PIT", "PIT_OUT")
         runOnUiThread { exitPit() }
     }
     e.outlapCounts = settings.outlapCounts
@@ -60,20 +58,18 @@ fun MainActivity.onPosition(ev: NmeaEvent.Position, render: Boolean) {
 
     if (demoActive) simNowMs = ev.timeMs
 
-    if (BuildConfig.DEBUG) {
-        debugLogger.logRow(
-            lat = ev.lat,
-            lon = ev.lon,
-            kmh = ev.speedKmh,
-            sats = sats,
-            hdop = hdop,
-            accuracy = lastAccuracyMeters ?: 0f,
-            gLong = lastImuData.gLongitudinal,
-            gLat = lastImuData.gLateral,
-            gVert = lastImuData.gVertical,
-            source = if (demoActive) "DEMO" else settings.gpsSource
-        )
-    }
+    debugLogger.logRow(
+        lat = ev.lat,
+        lon = ev.lon,
+        kmh = ev.speedKmh,
+        sats = sats,
+        hdop = hdop,
+        accuracy = lastAccuracyMeters ?: 0f,
+        gLong = lastImuData.gLongitudinal,
+        gLat = lastImuData.gLateral,
+        gVert = lastImuData.gVertical,
+        source = if (demoActive) "DEMO" else settings.gpsSource
+    )
 
     val sNow = stint
     if (reconName != null && draftFinish != null && ev.speedKmh > 5.0) {
