@@ -130,6 +130,7 @@
       }
     },
     "testers": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).exists()",
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).exists())",
         ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
@@ -137,6 +138,7 @@
       }
     },
     "tester_uploads": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).exists()",
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).exists())",
         "$uploadId": {
