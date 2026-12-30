@@ -9,6 +9,7 @@ import com.ejemplo.laptimer.MainActivity
 import com.ejemplo.laptimer.R
 import com.ejemplo.laptimer.FirebaseRestLink
 import com.ejemplo.laptimer.firebase.FirebaseAuthManager
+import com.ejemplo.laptimer.util.DebugTelemetryLogger
 import com.ejemplo.laptimer.logic.*
 import com.ejemplo.laptimer.session.*
 
@@ -23,6 +24,7 @@ fun MainActivity.setupWindowAndDisplay() {
 fun MainActivity.initializeMainScreen() {
     setContentView(R.layout.activity_main)
     if (BuildConfig.DEBUG) debugLogger.startSession()
+    FirebaseAuthManager.checkIsBetaTester { active -> if (active) DebugTelemetryLogger.startSession(this) }
     setupWindowAndDisplay()
     bindings = com.ejemplo.laptimer.MainActivityBindings(this)
     setupGpsManagers()

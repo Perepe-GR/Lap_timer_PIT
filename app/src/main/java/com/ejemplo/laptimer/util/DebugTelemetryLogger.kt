@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.ejemplo.laptimer.BuildConfig
+import com.ejemplo.laptimer.firebase.FirebaseAuthManager
 import java.io.BufferedWriter
 import java.io.File
 import java.io.FileOutputStream
@@ -27,15 +28,33 @@ class DebugTelemetryLogger(private val context: Context) {
         private const val FLUSH_EVERY_ROWS = 25
         /** Explicit opt-in switch, disabled by default so release builds never log. */
         private const val FORCE_IN_RELEASE = false
+        /** Most recently created logger instance, used by the static snapshot facade. */
+        @Volatile private var activeInstance: DebugTelemetryLogger? = null
+
+        /** Returns the CSV snapshot of the active session recorded by any live instance. */
+        fun snapshotSessionCsv(): Pair<String, String>? = activeInstance?.snapshotSessionCsv()
+
+        /** Starts recording on the live instance (or creates one) so release testers can log. */
+        fun startSession(context: Context) {
+            (activeInstance ?: DebugTelemetryLogger(context)).startSession()
+        }
     }
 
     private var telemetryWriter: BufferedWriter? = null
     private var eventWriter: BufferedWriter? = null
+    private var telemetryFile: File? = null
+    private var eventsFile: File? = null
     private var isRecording = false
-    private var sessionTag = ""
+    private var sessionTag: String? = null
     private var pendingRows = 0
 
-    private fun isEnabled(): Boolean = BuildConfig.DEBUG || FORCE_IN_RELEASE
+    init {
+        activeInstance = this
+    }
+
+    /** Debug builds, explicit opt-in or active beta testers are allowed to record. */
+    private fun isEnabled(): Boolean =
+        BuildConfig.DEBUG || FORCE_IN_RELEASE || FirebaseAuthManager.isBetaTester
 
     @Synchronized
     fun startSession() {
@@ -43,15 +62,19 @@ class DebugTelemetryLogger(private val context: Context) {
         try {
             sessionTag = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             val dir = File(context.getExternalFilesDir(null), "debug_logs").apply { mkdirs() }
+            val telFile = File(dir, "debug_telemetry_$sessionTag.csv")
+            val evtFile = File(dir, "debug_events_$sessionTag.csv")
 
             telemetryWriter = openWriter(
-                File(dir, "debug_telemetry_$sessionTag.csv"),
+                telFile,
                 "ElapsedRealtimeMs,TimestampUtc,Lat,Lon,Kmh,Sats,Hdop,AccuracyMeters,GLong,GLat,GVert,Source\n"
             )
             eventWriter = openWriter(
-                File(dir, "debug_events_$sessionTag.csv"),
+                evtFile,
                 "ElapsedRealtimeMs,TimestampUtc,Category,Message\n"
             )
+            telemetryFile = telFile
+            eventsFile = evtFile
             pendingRows = 0
             isRecording = true
             Log.i(TAG, "Started black-box debug session: $sessionTag")
@@ -116,6 +139,24 @@ class DebugTelemetryLogger(private val context: Context) {
         }
     }
 
+    /** Flushes open buffers and returns (telemetryCsv, eventsCsv); null if no useful session is open. */
+    @Synchronized
+    fun snapshotSessionCsv(): Pair<String, String>? {
+        if (sessionTag == null) return null
+        val telemetry = telemetryFile ?: return null
+        val events = eventsFile ?: return null
+        return try {
+            telemetryWriter?.flush()
+            eventWriter?.flush()
+            if (!telemetry.exists() || telemetry.readLines().size < 2) return null
+            if (!events.exists()) return null
+            Pair(telemetry.readText(), events.readText())
+        } catch (e: Exception) {
+            Log.e(TAG, "Error snapshotting debug session: ${e.message}")
+            null
+        }
+    }
+
     @Synchronized
     fun stopSession() {
         if (!isRecording) return
@@ -127,6 +168,7 @@ class DebugTelemetryLogger(private val context: Context) {
             pendingRows = 0
             isRecording = false
             Log.i(TAG, "Stopped black-box debug session: $sessionTag")
+            sessionTag = null
         } catch (e: Exception) {
             Log.e(TAG, "Error stopping debug session: ${e.message}")
         }

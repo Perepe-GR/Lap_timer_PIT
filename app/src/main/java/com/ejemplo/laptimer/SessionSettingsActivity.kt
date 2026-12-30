@@ -113,6 +113,7 @@ class SessionSettingsActivity : PageActivity() {
         )
 
         addAppUpdateSection()
+        addBetaTesterSection(settings)
 
         addFooter(
             button("CANCEL") { finish() },

@@ -128,6 +128,22 @@
         ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || root.child('verified_drivers').child(auth.uid).exists()) && ((!data.exists() && newData.exists()) || (newData.exists() && newData.child('lapMs').val() < data.child('lapMs').val()) || root.child('admins').child(auth.uid).exists())",
         ".validate": "!newData.exists() || (newData.hasChildren(['lapMs', 'updatedAt', 'points']) && newData.child('lapMs').isNumber() && newData.child('lapMs').val() > 0 && newData.child('updatedAt').isNumber())"
       }
+    },
+    "testers": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).exists())",
+        ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
+        ".validate": "!newData.exists() || newData.hasChildren(['active'])"
+      }
+    },
+    "tester_uploads": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).exists())",
+        "$uploadId": {
+          ".write": "auth != null && auth.uid === $uid && root.child('testers').child(auth.uid).child('active').val() === true",
+          ".validate": "!newData.exists() || (newData.hasChildren(['createdAt', 'appVersion', 'lapsCount', 'telemetryCsv']) && newData.child('createdAt').isNumber() && newData.child('lapsCount').isNumber() && newData.child('telemetryCsv').isString())"
+        }
+      }
     }
   }
 }

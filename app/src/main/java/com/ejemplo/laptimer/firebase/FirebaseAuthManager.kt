@@ -1,16 +1,31 @@
 package com.ejemplo.laptimer.firebase
 
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
-import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.EmailAuthProvider
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.Executors
 
 /** Handles prior anonymous Firebase Auth and token retrieval for REST calls. */
 object FirebaseAuthManager {
+
+    /** Default Realtime Database base URL shared by the REST helpers below. */
+    const val DB_URL = "https://laptimer-pit-default-rtdb.europe-west1.firebasedatabase.app"
+
+    /** Single-thread executor used for lightweight profile flag lookups. */
+    private val executor = Executors.newSingleThreadExecutor()
+
+    /** True when the signed-in user is flagged as an active beta tester in /testers/{uid}/active. */
+    @Volatile
+    var isBetaTester: Boolean = false
 
     fun currentUid(): String? = FirebaseAuth.getInstance().currentUser?.uid
     fun currentEmail(): String? = FirebaseAuth.getInstance().currentUser?.email
@@ -19,22 +34,38 @@ object FirebaseAuthManager {
     fun checkIsAdmin(onResult: (Boolean) -> Unit) {
         val user = FirebaseAuth.getInstance().currentUser
         if (user == null) { onResult(false); return }
-        Thread {
-            val result = try {
-                val token = kotlinx.coroutines.runBlocking { user.getIdToken(false).await().token }
-                if (token.isNullOrBlank() || FirebaseAuth.getInstance().currentUser?.uid != user.uid) false else {
-                    val dbUrl = "https://laptimer-pit-default-rtdb.europe-west1.firebasedatabase.app"
-                    val connection = URL("${dbUrl.trimEnd('/')}/admins/${user.uid}.json?auth=$token")
-                        .openConnection() as HttpURLConnection
-                    try {
-                        connection.connectTimeout = 5000
-                        connection.readTimeout = 5000
-                        connection.responseCode in 200..299 && connection.inputStream.bufferedReader().use { it.readText().trim() } == "true"
-                    } finally { connection.disconnect() }
-                }
-            } catch (_: Exception) { false }
-            android.os.Handler(android.os.Looper.getMainLooper()).post { onResult(result) }
-        }.start()
+        executor.execute {
+            val result = fetchBooleanFlag("admins/${user.uid}.json", user)
+            Handler(Looper.getMainLooper()).post { onResult(result) }
+        }
+    }
+
+    /** Reads /testers/{uid}/active on a background thread and updates [isBetaTester]. */
+    fun checkIsBetaTester(onResult: (Boolean) -> Unit) {
+        val user = FirebaseAuth.getInstance().currentUser
+        if (user == null) { isBetaTester = false; onResult(false); return }
+        executor.execute {
+            val result = fetchBooleanFlag("testers/${user.uid}/active.json", user)
+            isBetaTester = result
+            Handler(Looper.getMainLooper()).post { onResult(result) }
+        }
+    }
+
+    /** Performs an authenticated GET on [path]; true only when the body is exactly "true". */
+    private fun fetchBooleanFlag(path: String, user: FirebaseUser): Boolean {
+        return try {
+            val token = runBlocking { user.getIdToken(false).await().token }
+            if (token.isNullOrBlank() || FirebaseAuth.getInstance().currentUser?.uid != user.uid) false else {
+                val connection = URL("${DB_URL.trimEnd('/')}/$path?auth=$token")
+                    .openConnection() as HttpURLConnection
+                try {
+                    connection.connectTimeout = 5000
+                    connection.readTimeout = 5000
+                    connection.responseCode in 200..299 &&
+                        connection.inputStream.bufferedReader().use { it.readText().trim() } == "true"
+                } finally { connection.disconnect() }
+            }
+        } catch (_: Exception) { false }
     }
 
     fun signInWithEmail(email: String, pass: String, onResult: (Boolean, String?) -> Unit) {
@@ -66,6 +97,7 @@ object FirebaseAuthManager {
         auth.signOut()
         cachedToken = null
         cachedTokenExpiryMs = 0L
+        isBetaTester = false
         auth.signInAnonymously().addOnCompleteListener { onResult(it.isSuccessful, it.exception?.localizedMessage) }
     }
 

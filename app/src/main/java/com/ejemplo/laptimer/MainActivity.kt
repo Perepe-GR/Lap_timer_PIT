@@ -11,6 +11,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.ejemplo.laptimer.engine.*
 import com.ejemplo.laptimer.firebase.NetStatus
 import com.ejemplo.laptimer.firebase.SwapRequest
+import com.ejemplo.laptimer.firebase.TesterLogUploader
 import com.ejemplo.laptimer.logic.*
 import com.ejemplo.laptimer.session.*
 import com.ejemplo.laptimer.ui.*
@@ -164,6 +165,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         if (isFinishing) endRace("closed")
         demo?.stop(); recorder?.end()
+        TesterLogUploader.uploadCurrentSessionIfTester(this, if (demoActive) "DEMO" else settings.gpsSource, circuit?.name ?: "", lastState?.lapNumber ?: raceLapsDone)
         debugLogger.stopSession()
         unregisterReceiver(usbSerialManager.permissionReceiver)
         usbSerialManager.shutdown()
